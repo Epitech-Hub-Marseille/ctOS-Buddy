@@ -1,0 +1,11 @@
+rootProject.name = "ctOS-Buddy"
+
+include ":link"
+
+// The app module needs the Android SDK and the BFR Maven credentials. Without them the
+// link module still builds and its tests run, which is what CI and contract checks need.
+def hasAndroidSdk = System.getenv("ANDROID_HOME") != null || System.getenv("ANDROID_SDK_ROOT") != null ||
+        file("local.properties").exists()
+if (hasAndroidSdk) {
+    include ":app"
+}

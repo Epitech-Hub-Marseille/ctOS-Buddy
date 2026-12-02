@@ -1,0 +1,14 @@
+.env
+CLAUDE.md
+.claude/settings.local.json
+.gradle/
+build/
+local.properties
+credentials.gradle
+*.iml
+.idea/
+captures/
+.android-sdk/
+# Bluefrog's SDK guide is theirs to distribute
+docs/buddy/
+__pycache__/
