@@ -1,0 +1,358 @@
+package com.ctos.buddy.link;
+
+import com.google.gson.JsonObject;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.PrivateKey;
+import java.security.PublicKey;
+import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+import okio.ByteString;
+
+/**
+ * Device side of the encrypted link: handshake, encrypted frames and reconnect with exponential
+ * backoff and jitter. Port of DeviceLinkClient in ctos-api-contract/src/link/client.ts.
+ */
+public final class DeviceLinkClient {
+    private static final double JITTER_RATIO = 0.3;
+    private static final int NORMAL_CLOSE = 1000;
+
+    private final String url;
+    private final String deviceId;
+    private final PrivateKey identityKey;
+    private final PublicKey serverPublicKey;
+    private final CommandHandler commandHandler;
+    private final LinkListener listener;
+    private final OkHttpClient httpClient = new OkHttpClient.Builder()
+            .pingInterval(0, TimeUnit.SECONDS) // the server pings, OkHttp answers pongs on its own
+            .build();
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    /** One worker keeps direct commands (a 10 Hz drive stream) in the order they arrived. */
+    private final ExecutorService commandWorker = Executors.newSingleThreadExecutor();
+    private final Random random = new Random();
+    private final Object sendLock = new Object();
+
+    private WebSocket socket;
+    private volatile DeviceHandshake handshake;
+    private SecureChannel channel;
+    private long sendSeq;
+    private long retryDelayMs = LinkConstants.BACKOFF_MIN_MS;
+    private volatile boolean stopped = true;
+
+    public DeviceLinkClient(String url, String deviceId, PrivateKey identityKey, PublicKey serverPublicKey,
+                            CommandHandler commandHandler, LinkListener listener) {
+        this.url = url;
+        this.deviceId = deviceId;
+        this.identityKey = identityKey;
+        this.serverPublicKey = serverPublicKey;
+        this.commandHandler = commandHandler;
+        this.listener = listener;
+    }
+
+    public void start() {
+        stopped = false;
+        scheduler.execute(this::connect);
+    }
+
+    public void stop() {
+        stopped = true;
+        synchronized (sendLock) {
+            if (socket != null) {
+                socket.close(NORMAL_CLOSE, "device stopping");
+            }
+        }
+        scheduler.shutdownNow();
+        commandWorker.shutdownNow();
+    }
+
+    public boolean isReady() {
+        synchronized (sendLock) {
+            return channel != null && socket != null;
+        }
+    }
+
+    /** Returns false when the link is not ready. Telemetry is not queued, a newer sample replaces it. */
+    public boolean sendTelemetry(int batteryPercent, JsonObject metrics) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("batteryPercent", batteryPercent);
+        payload.add("metrics", metrics);
+        return send("telemetry", payload);
+    }
+
+    /** One JPEG frame, base64 encoded. Dropped when the link is busy, video must never queue up. */
+    public boolean sendVideoFrame(String jpegBase64) {
+        if (jpegBase64.length() > LinkConstants.VIDEO_MAX_BASE64_CHARS) {
+            return false;
+        }
+        synchronized (sendLock) {
+            if (socket != null && socket.queueSize() > LinkConstants.VIDEO_MAX_QUEUED_BYTES) {
+                return false;
+            }
+        }
+        JsonObject payload = new JsonObject();
+        payload.addProperty("data", jpegBase64);
+        return send("video.frame", payload);
+    }
+
+    private boolean send(String type, JsonObject payload) {
+        synchronized (sendLock) {
+            if (channel == null || socket == null) {
+                return false;
+            }
+            try {
+                byte[] plain = LinkMessages.envelope(type, ++sendSeq, payload).toString().getBytes(StandardCharsets.UTF_8);
+                if (plain.length > LinkConstants.MAX_FRAME_BYTES) {
+                    --sendSeq;
+                    return false;
+                }
+                return socket.send(ByteString.of(channel.encrypt(plain)));
+            } catch (HandshakeException error) {
+                socket.close(LinkConstants.CLOSE_PROTOCOL_ERROR, "encrypt failed");
+                return false;
+            }
+        }
+    }
+
+    private void connect() {
+        if (stopped) {
+            return;
+        }
+        listener.onStateChange(LinkListener.State.CONNECTING, null);
+        try {
+            handshake = new DeviceHandshake(deviceId, identityKey, serverPublicKey);
+        } catch (GeneralSecurityException error) {
+            listener.onStateChange(LinkListener.State.CLOSED, "Cannot start handshake: " + error.getMessage());
+            scheduleReconnect();
+            return;
+        }
+        synchronized (sendLock) {
+            channel = null;
+            sendSeq = 0;
+            socket = httpClient.newWebSocket(new Request.Builder().url(url).build(), new SocketEvents());
+        }
+    }
+
+    private void scheduleReconnect() {
+        if (stopped) {
+            return;
+        }
+        long jitter = (long) (random.nextDouble() * retryDelayMs * JITTER_RATIO);
+        scheduler.schedule(this::connect, retryDelayMs + jitter, TimeUnit.MILLISECONDS);
+        retryDelayMs = Math.min(retryDelayMs * 2, LinkConstants.BACKOFF_MAX_MS);
+    }
+
+    private final class SocketEvents extends WebSocketListener {
+        @Override
+        public void onOpen(WebSocket webSocket, Response response) {
+            webSocket.send(handshake.hello().toString());
+        }
+
+        @Override
+        public void onMessage(WebSocket webSocket, String text) {
+            if (channel != null) {
+                fail(webSocket, "Text frame after handshake");
+                return;
+            }
+            try {
+                DeviceHandshake.Completed completed = handshake.onChallenge(com.google.gson.JsonParser.parseString(text).getAsJsonObject());
+                synchronized (sendLock) {
+                    channel = completed.channel;
+                }
+                webSocket.send(completed.auth.toString());
+            } catch (HandshakeException | RuntimeException error) {
+                fail(webSocket, "Handshake failed: " + error.getMessage());
+            }
+        }
+
+        @Override
+        public void onMessage(WebSocket webSocket, ByteString bytes) {
+            if (channel == null) {
+                fail(webSocket, "Binary frame before handshake");
+                return;
+            }
+            try {
+                handleFrame(LinkMessages.parseServerFrame(channel.decrypt(bytes.toByteArray())));
+            } catch (HandshakeException error) {
+                fail(webSocket, error.getMessage());
+            }
+        }
+
+        @Override
+        public void onClosed(WebSocket webSocket, int code, String reason) {
+            handleClose(webSocket, code, "closed with code " + code);
+        }
+
+        @Override
+        public void onFailure(WebSocket webSocket, Throwable error, Response response) {
+            handleClose(webSocket, 0, "connection failed: " + (error instanceof IOException ? error.getMessage() : error));
+        }
+    }
+
+    private void fail(WebSocket webSocket, String detail) {
+        listener.onStateChange(LinkListener.State.CLOSED, detail);
+        webSocket.close(LinkConstants.CLOSE_PROTOCOL_ERROR, "protocol error");
+    }
+
+    private void handleClose(WebSocket closedSocket, int code, String detail) {
+        synchronized (sendLock) {
+            if (socket != closedSocket) {
+                return; // a late event from a socket that was already replaced
+            }
+            channel = null;
+            socket = null;
+        }
+        listener.onController(ControllerInfo.none());
+        listener.onVideoStop();
+        listener.onStateChange(LinkListener.State.CLOSED, detail);
+        // Revoked means the admin removed the device on purpose, retrying would only add noise.
+        if (code == LinkConstants.CLOSE_REVOKED) {
+            stopped = true;
+            return;
+        }
+        scheduleReconnect();
+    }
+
+    private void handleFrame(LinkMessages.ServerFrame frame) {
+        switch (frame.type) {
+            case "session.ready":
+                retryDelayMs = LinkConstants.BACKOFF_MIN_MS;
+                listener.onStateChange(LinkListener.State.READY, null);
+                send("capabilities.report", capabilityReport());
+                break;
+            case "command":
+                runCommand(frame.payload);
+                break;
+            case "session.controller":
+                listener.onController(parseController(frame.payload));
+                break;
+            case "video.start":
+                listener.onVideoStart(parseFrameRate(frame.payload));
+                break;
+            case "video.stop":
+                listener.onVideoStop();
+                break;
+            default:
+                break; // unknown types are ignored on purpose, see LinkMessages
+        }
+    }
+
+    private JsonObject capabilityReport() {
+        JsonObject report = new JsonObject();
+        report.addProperty("protocol", ActionDefinitions.PROTOCOL);
+        report.addProperty("model", ActionDefinitions.MODEL);
+        report.add("actions", ActionDefinitions.buddyActions());
+        report.add("video", videoSpec());
+        return report;
+    }
+
+    private static JsonObject videoSpec() {
+        JsonObject video = new JsonObject();
+        video.addProperty("codec", "jpeg");
+        video.addProperty("width", LinkConstants.VIDEO_WIDTH);
+        video.addProperty("height", LinkConstants.VIDEO_HEIGHT);
+        video.addProperty("maxFps", LinkConstants.VIDEO_MAX_FPS);
+        return video;
+    }
+
+    /** The rate the server asked for, kept within what the capability report announced. */
+    static int parseFrameRate(JsonObject payload) {
+        int requested = payload.has("fps") ? payload.get("fps").getAsInt() : LinkConstants.VIDEO_MAX_FPS;
+        return Math.max(1, Math.min(LinkConstants.VIDEO_MAX_FPS, requested));
+    }
+
+    private static ControllerInfo parseController(JsonObject payload) {
+        boolean active = payload.has("active") && payload.get("active").getAsBoolean();
+        String userName = payload.has("userName") ? payload.get("userName").getAsString() : "";
+        String role = payload.has("role") ? payload.get("role").getAsString() : "";
+        return new ControllerInfo(active, userName, role);
+    }
+
+    private void runCommand(JsonObject payload) {
+        CommandRequest command = new CommandRequest(
+                payload.get("commandId").getAsString(),
+                payload.get("action").getAsString(),
+                payload.has("params") ? payload.getAsJsonObject("params") : new JsonObject(),
+                payload.has("direct") && payload.get("direct").getAsBoolean());
+        listener.onCommandReceived(command.action, command.direct);
+        commandWorker.execute(() -> execute(command));
+    }
+
+    private void execute(CommandRequest command) {
+        if (command.direct) {
+            try {
+                commandHandler.onCommand(command, new IgnoredCompletion());
+            } catch (Exception error) {
+                // Direct control has no result channel, so the UI log is the only place to report it.
+                listener.onCommandError(command.action, describe(error));
+            }
+            return;
+        }
+        sendResult(command.commandId, "running", null);
+        OnceCompletion completion = new OnceCompletion(command);
+        try {
+            commandHandler.onCommand(command, completion);
+        } catch (Exception error) {
+            completion.fail(describe(error));
+        }
+    }
+
+    private static String describe(Exception error) {
+        return error.getMessage() != null ? error.getMessage() : "Command failed";
+    }
+
+    /** The robot may report both a success and a late error, only the first outcome is sent. */
+    private final class OnceCompletion implements CommandHandler.Completion {
+        private final CommandRequest command;
+        private final AtomicBoolean finished = new AtomicBoolean(false);
+
+        OnceCompletion(CommandRequest command) {
+            this.command = command;
+        }
+
+        @Override
+        public void succeed() {
+            if (finished.compareAndSet(false, true)) {
+                sendResult(command.commandId, "succeeded", null);
+                listener.onCommandSucceeded(command.action);
+            }
+        }
+
+        @Override
+        public void fail(String message) {
+            if (finished.compareAndSet(false, true)) {
+                sendResult(command.commandId, "failed", message);
+                listener.onCommandError(command.action, message);
+            }
+        }
+    }
+
+    private void sendResult(String ref, String status, String message) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("ref", ref);
+        payload.addProperty("status", status);
+        if (message != null) {
+            payload.addProperty("message", message.length() > 300 ? message.substring(0, 300) : message);
+        }
+        send("command.result", payload);
+    }
+
+    private static final class IgnoredCompletion implements CommandHandler.Completion {
+        @Override
+        public void succeed() {
+        }
+
+        @Override
+        public void fail(String message) {
+        }
+    }
+}

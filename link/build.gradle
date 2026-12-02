@@ -1,0 +1,33 @@
+plugins {
+    id 'java-library'
+}
+
+// Android runs this code through desugaring, keep the source level at 8.
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    api 'com.squareup.okhttp3:okhttp:4.12.0'
+    api 'com.google.code.gson:gson:2.10.1'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+// Manual end-to-end check against the Node reference server, see scripts/interop.sh.
+tasks.register('interop', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ctos.buddy.link.InteropMain'
+    workingDir = rootProject.projectDir
+    setArgs((project.findProperty('interopArgs') ?: '').toString().split(' ') as List)
+}

@@ -1,0 +1,28 @@
+{
+  "deviceId": "buddy-fixture-01",
+  "serverPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELkptKl0sVpj7yShxpzzIxB9RYVdBpxjXLIFMMtHcknuTcuk/P9OV8sTNQvosXpoHtYIuzYYKlxh5ay6i83tjSw==",
+  "devicePrivateKey": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgkzcEP6QyFaz+l7H1D08JeFpt+QfaDlTJ7y1nazAKBS2hRANCAARrSsZmnS06NMHwHzqGWOmiG6Kvyl5k9hJpiu3JoxJYD14nS0lkml66ybqJ3eaXAm4CP6YSQcirgLplfkcyO0vd",
+  "devicePublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa0rGZp0tOjTB8B86hljpohuir8peZPYSaYrtyaMSWA9eJ0tJZJpeusm6id3mlwJuAj+mEkHIq4C6ZX5HMjtL3Q==",
+  "fingerprint": "5cccf2447ad15daeae8e72b9737fa20d1b13503c085309c0830e43653264e275",
+  "ephemeralPrivate": "9aOqQDoAPX39Zi9oUisN3z8XW4nSgiN3ogwROrGKCsQ=",
+  "nonceA": "4atQeN3whQpOR+SWpcWa/lXDBpoT6vB0zPWft0VbPuI=",
+  "hello": {
+    "type": "hello",
+    "v": 1,
+    "deviceId": "buddy-fixture-01",
+    "nonceA": "4atQeN3whQpOR+SWpcWa/lXDBpoT6vB0zPWft0VbPuI=",
+    "ephA": "BKNffmBJE1bJGbi9ife9zAtGCXjSJ6nQ4ncUvoPGh+BH3TZ49zy5NblaAI85vE+RlbMxNtvW+JznT5Xez9xY/vQ="
+  },
+  "challenge": {
+    "type": "challenge",
+    "nonceS": "vB08TQ4HBpjCDNlJv7UBehbZNPdZUNMlq/zcXIhGZLM=",
+    "ephS": "BGrj2HroqAgjNVyK3GpZNk6eeKYqULA3bKgWrjzXQsQf9knAwminYjoQN0OkB6u33NWxgip8xkosQttrRiDLZyk=",
+    "sigS": "MEUCIERxVTq6FcmhoTcN/IlJYS1VUUnOhIIsd2N/aMfpVqhfAiEAzOe9pGf/Gt1m1p9G3M+l3kR78OjmFYG1AYi96EvixMs="
+  },
+  "auth": {
+    "type": "auth",
+    "sigA": "MEYCIQC01BVL7+gx7Vg96wqrImrAU74je1i1q2URyolOBj/3DQIhAPFNoxI8ybg3MEp2AOMxT+ZO31grt9++P94GHeSoYXIe"
+  },
+  "serverFrame": "AAAAAAAAAAA5kWnc/SCZA85vzLuBMiAFMF/9fPqxX7fTcscSO6tSBET+qcorP1UwUfwTbPSqL/Tu42C1ZH/1TVnjwd6fxmPbLWWnPYo6ItZNdHunkVXvPukXiFzlNMzFbkwcFeaMhHVCE/uQmn/0JigWu2NeKHCqSjXaaVbADC754/lp2Isa",
+  "deviceFrame": "AAAAAAAAAABOQZeOGgvF+b71n4o0fki6XbsvXHlBbg1RCQiDPtNYtgaYxURQ+LknIehbn4CZVQcsHdxIrecAx0T/pA/Fp+G2XQGDlN/DkOPBfLO8aiPh2RNifQzh3g1ZvGesj4guuToa7ZrQtTyBA9L6b9NSkkQvY/HUCgf9ufi/NmyKibgiLZw="
+}
