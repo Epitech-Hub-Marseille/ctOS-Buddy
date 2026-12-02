@@ -1,0 +1,11 @@
+{
+  "Name": "ctOS Buddy",
+  "Package": "com.ctos.buddy",
+  "Autostart": true,
+  "AskToQuit": true,
+  "CloseWidgetVisibility": "ON_TOUCH",
+  "MenuWidgetVisibility": "ON_TOUCH",
+  "NotificationsWidgetVisibility": "NEVER",
+  "ShowInMenu": true,
+  "DevOnly": false
+}

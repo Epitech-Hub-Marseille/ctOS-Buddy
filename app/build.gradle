@@ -1,0 +1,53 @@
+// Android app for the Buddy robot. Needs the Android SDK, JDK 11 and the BFR Maven credentials
+// in credentials.gradle (see README). The versions follow the Buddy SDK 2.4 user guide.
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:7.0.2'
+    }
+}
+
+apply plugin: 'com.android.application'
+
+def credentialsFile = rootProject.file("credentials.gradle")
+if (credentialsFile.exists()) {
+    apply from: credentialsFile
+}
+
+repositories {
+    google()
+    mavenCentral()
+    maven {
+        url "https://bluefrogrobotics.jfrog.io/artifactory/bluefrogrobotics-libs-release-local/"
+        credentials {
+            username project.hasProperty('maven_user') ? maven_user : ''
+            password project.hasProperty('maven_password') ? maven_password : ''
+        }
+    }
+}
+
+android {
+    compileSdkVersion 30
+
+    defaultConfig {
+        applicationId "com.ctos.buddy"
+        minSdkVersion 28 // Buddy runs Android 9, as in the SDK guide
+        targetSdkVersion 30
+        versionCode 1
+        versionName "0.1.0"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    implementation project(':link')
+    implementation 'androidx.appcompat:appcompat:1.3.1'
+    implementation 'com.bluefrogrobotics.buddy:BuddySDK:2.4+'
+}

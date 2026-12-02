@@ -1,0 +1,5 @@
+{
+  "serverUrl": "https://ctos.example.org",
+  "serverPublicKey": "<base64 SPKI of the server key, from the ctOS server operator>",
+  "deviceName": "Buddy Lobby"
+}

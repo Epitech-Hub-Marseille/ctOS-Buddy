@@ -1,0 +1,14 @@
+{
+  "missions": [
+    {
+      "name": "Open ctOS Buddy",
+      "speechTriggers": [],
+      "priority": "USER_COMMAND",
+      "waitForEndOfPriority": "WAKE_UP",
+      "killCurrent": true,
+      "stackable": true,
+      "task": "runActivity(com.ctos.buddy)",
+      "startFromMenu": true
+    }
+  ]
+}

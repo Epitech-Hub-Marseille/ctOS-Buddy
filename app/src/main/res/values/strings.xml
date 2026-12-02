@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ctOS Buddy</string>
+    <string name="notification_channel">ctOS link</string>
+    <string name="notification_text">Connected to the ctOS server in the background</string>
+
+    <string name="phase_starting">Starting</string>
+    <string name="phase_setup">Setup required</string>
+    <string name="phase_awaiting">Waiting for approval</string>
+    <string name="phase_connecting">Connecting</string>
+    <string name="phase_online">Online</string>
+    <string name="phase_offline">Offline</string>
+    <string name="phase_refused">Refused</string>
+
+    <string name="window_title">Connect to ctOS server…</string>
+    <string name="window_buttons">—    □    ×</string>
+    <string name="window_host">Host</string>
+    <string name="window_device">Device</string>
+    <string name="window_key">Key</string>
+    <string name="window_server_key">Server key</string>
+    <string name="host_hint">ctos.example.org</string>
+    <string name="button_connect">Connect</string>
+    <string name="button_change_server">Hold to change server</string>
+    <string name="pairing_prompt">Type the address of the ctOS server in Host</string>
+    <string name="pairing_fetching">Fetching the key of %1$s…</string>
+    <string name="pairing_compare">Compare the server key with the fingerprint on the console\'s Enrollment page, then press Connect</string>
+    <string name="pairing_compare_unencrypted">Not encrypted (http), use only on a network you trust. Compare the server key with the console, then press Connect</string>
+    <string name="pairing_failed">No key from %1$s: %2$s</string>
+    <string name="powered_by">POWERED BY</string>
+
+    <string name="system_bar">BATTERY %1$s</string>
+    <string name="label_name">NAME</string>
+    <string name="label_device">DEVICE ID</string>
+    <string name="label_model">MODEL</string>
+    <string name="model">Buddy</string>
+    <string name="label_server">SERVER</string>
+    <string name="label_robot">ROBOT</string>
+    <string name="robot_ready">Ready to take commands</string>
+    <string name="robot_not_ready">Not ready, commands are refused</string>
+    <string name="battery_title">BATTERY\nLEVEL</string>
+    <string name="link_watched">LINK ENCRYPTED. THE CAMERA IS BEING WATCHED FROM THE CONSOLE.</string>
+    <string name="link_secured">LINK ENCRYPTED. NOBODY IS CONTROLLING THIS ROBOT.</string>
+
+    <string name="override_title">REMOTE OVERRIDE</string>
+    <string name="label_controller">REMOTELY CONTROLLED BY</string>
+    <string name="label_role">ROLE</string>
+    <string name="label_since">SINCE</string>
+    <string name="terminal_tab">override.log   ×</string>
+    <string name="recording">REC</string>
+</resources>

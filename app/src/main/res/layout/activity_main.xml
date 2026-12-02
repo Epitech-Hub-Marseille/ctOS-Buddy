@@ -1,0 +1,445 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Designed for the Buddy screen: 1280x800 at 320 dpi, so 640x400 dp in landscape. Keep the top
+     corners free: BuddyCore draws its menu and close buttons there, 120 px (60 dp) wide.
+     tools/preview/screen.html mirrors this file in pixels. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface">
+
+    <!-- Until the link is up. -->
+    <FrameLayout
+        android:id="@+id/screen_connect"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:focusableInTouchMode="true">
+
+        <ImageView
+            android:layout_width="320dp"
+            android:layout_height="320dp"
+            android:layout_gravity="center"
+            android:alpha="0.14"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ctos_emblem" />
+
+        <LinearLayout
+            android:layout_width="360dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@color/window"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="26dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/window_title"
+                    android:textColor="@color/ink_soft"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/window_buttons"
+                    android:textColor="@color/ink_soft"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <com.ctos.buddy.app.StripedLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/window_body"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <LinearLayout style="@style/WindowRow">
+                    <TextView style="@style/WindowLabel" android:text="@string/window_host" />
+                    <EditText
+                        android:id="@+id/field_host"
+                        style="@style/WindowField"
+                        android:hint="@string/host_hint"
+                        android:importantForAutofill="no"
+                        android:imeOptions="actionDone|flagNoExtractUi"
+                        android:inputType="textUri"
+                        android:textColorHint="@color/ink_soft" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/row_server_key" style="@style/WindowRow">
+                    <TextView style="@style/WindowLabel" android:text="@string/window_server_key" />
+                    <TextView android:id="@+id/field_server_key" style="@style/WindowField" android:textSize="8.5sp" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/row_device" style="@style/WindowRow">
+                    <TextView style="@style/WindowLabel" android:text="@string/window_device" />
+                    <TextView android:id="@+id/field_device" style="@style/WindowField" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/row_key" style="@style/WindowRow">
+                    <TextView style="@style/WindowLabel" android:text="@string/window_key" />
+                    <TextView android:id="@+id/field_key" style="@style/WindowField" android:textSize="8.5sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/text_phase"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="70dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@color/window"
+                    android:minWidth="110dp"
+                    android:gravity="center"
+                    android:padding="6dp"
+                    android:textColor="@color/ink"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/button_connect"
+                    style="@style/WindowButton"
+                    android:text="@string/button_connect" />
+
+                <TextView
+                    android:id="@+id/button_change_server"
+                    style="@style/WindowButton"
+                    android:text="@string/button_change_server" />
+            </com.ctos.buddy.app.StripedLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="bottom"
+                android:orientation="horizontal"
+                android:padding="10dp">
+
+                <TextView
+                    android:id="@+id/text_detail"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingEnd="8dp"
+                    android:textColor="@color/ink_soft"
+                    android:textSize="7.5sp" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/powered_by"
+                        android:textColor="@color/ink"
+                        android:textSize="7sp" />
+
+                    <ImageView
+                        android:layout_width="102dp"
+                        android:layout_height="26dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/ctos_wordmark_dark" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Link up: the robot profile, or the override screen while someone is in control. -->
+    <LinearLayout
+        android:id="@+id/screen_profile"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/navy"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/text_system_bar"
+            android:layout_width="match_parent"
+            android:layout_height="13dp"
+            android:background="@color/system_bar"
+            android:gravity="center_vertical|end"
+            android:paddingEnd="68dp"
+            android:textColor="@color/ink"
+            android:textSize="6.5sp"
+            android:textStyle="bold" />
+
+        <!-- MainActivity turns the band red during remote override. -->
+        <FrameLayout
+            android:id="@+id/header_band"
+            android:layout_width="match_parent"
+            android:layout_height="43dp"
+            android:background="@color/band_idle"
+            android:paddingStart="68dp"
+            android:paddingEnd="68dp">
+
+            <ImageView
+                android:layout_width="102dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center_vertical|start"
+                android:contentDescription="@string/app_name"
+                android:src="@drawable/ctos_wordmark" />
+
+            <ImageView
+                android:layout_width="29dp"
+                android:layout_height="29dp"
+                android:layout_gravity="center_vertical|end"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ctos_emblem" />
+        </FrameLayout>
+
+        <!-- Idle. -->
+        <LinearLayout
+            android:id="@+id/panel_idle"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:paddingStart="24dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="32dp">
+
+            <LinearLayout
+                android:layout_width="220dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <TextView style="@style/FieldLabel" android:text="@string/label_name" />
+                <TextView android:id="@+id/field_name" style="@style/Field" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="2"
+                        android:orientation="vertical">
+
+                        <TextView style="@style/FieldLabel" android:text="@string/label_device" />
+                        <TextView android:id="@+id/field_device_id" style="@style/Field" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView style="@style/FieldLabel" android:text="@string/label_model" />
+                        <TextView style="@style/Field" android:text="@string/model" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView style="@style/FieldLabel" android:text="@string/label_server" />
+                <TextView android:id="@+id/field_server" style="@style/Field" />
+                <TextView style="@style/FieldLabel" android:text="@string/label_robot" />
+                <TextView android:id="@+id/field_robot" style="@style/Field" />
+
+                <TextView
+                    android:id="@+id/text_link_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:text="@string/link_secured"
+                    android:textColor="@color/muted"
+                    android:textSize="6.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="180dp"
+                    android:layout_height="wrap_content"
+                    android:background="@color/band_idle"
+                    android:gravity="center_vertical|end"
+                    android:orientation="horizontal"
+                    android:padding="4dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="end"
+                        android:text="@string/battery_title"
+                        android:textColor="@color/text"
+                        android:textSize="8.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/text_battery"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="4dp"
+                        android:textColor="@color/text"
+                        android:textSize="19sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="200dp"
+                    android:layout_height="200dp"
+                    android:layout_marginTop="18dp">
+
+                    <com.ctos.buddy.app.RingView
+                        android:id="@+id/ring_battery"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <ImageView
+                        android:layout_width="110dp"
+                        android:layout_height="110dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ctos_emblem" />
+                </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Someone controls the robot. The person next to it must not be able to miss it. -->
+        <LinearLayout
+            android:id="@+id/panel_override"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:paddingStart="24dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="16dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="220dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="16dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@color/band"
+                    android:gravity="center"
+                    android:padding="7dp"
+                    android:text="@string/override_title"
+                    android:textColor="@color/text"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView style="@style/FieldLabel" android:text="@string/label_controller" />
+                <TextView android:id="@+id/field_controller" style="@style/Field" android:textSize="20sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView style="@style/FieldLabel" android:text="@string/label_role" />
+                        <TextView android:id="@+id/field_role" style="@style/Field" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView style="@style/FieldLabel" android:text="@string/label_since" />
+                        <TextView android:id="@+id/field_since" style="@style/Field" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView style="@style/FieldLabel" android:text="@string/label_robot" />
+                <TextView android:id="@+id/field_override_robot" style="@style/Field" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@color/terminal"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="20dp"
+                    android:background="@color/system_bar"
+                    android:gravity="bottom"
+                    android:orientation="horizontal"
+                    android:paddingStart="6dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="16dp"
+                        android:background="@color/window"
+                        android:gravity="center_vertical"
+                        android:paddingStart="7dp"
+                        android:paddingEnd="7dp"
+                        android:fontFamily="monospace"
+                        android:text="@string/terminal_tab"
+                        android:textColor="@color/ink"
+                        android:textSize="7.5sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/text_activity"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fontFamily="monospace"
+                    android:gravity="bottom"
+                    android:lineSpacingExtra="2dp"
+                    android:padding="8dp"
+                    android:textColor="@color/text"
+                    android:textSize="7.5sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Recording indicator, above everything else. Top centre keeps it clear of the BuddyCore
+         buttons in the corners, the black box keeps the red dot visible on the red band. -->
+    <LinearLayout
+        android:id="@+id/indicator_recording"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="23dp"
+        android:background="@color/terminal"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="5dp"
+        android:visibility="gone">
+
+        <View
+            android:layout_width="11dp"
+            android:layout_height="11dp"
+            android:background="@drawable/dot_recording" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:text="@string/recording"
+            android:textColor="@color/recording"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>

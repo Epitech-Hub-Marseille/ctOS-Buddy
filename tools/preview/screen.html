@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ctOS Buddy screen preview</title>
+<!-- Static copy of app/src/main/res/layout/activity_main.xml at 1280x800, 1dp = 2px as on the robot, same colors and spacing.
+     Pick a state with ?state=<name>, the names are the keys of the object at the end of the script -->
+<style>
+  :root { --navy:#0B1730; --band:#C41A3D; --calm:#2A3650; --bar:#D6D8DB; --window:#ECEDEF; --body:#D3D5D9; --stripe:#C3C6CC;
+          --field:#D9DBDE; --ink:#15181D; --soft:#4E5663; --muted:#9AA6BD; --terminal:#050608; --rec:#FF2D2D; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width:1280px; height:800px; background:#000; color:#fff; font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+         position:relative; overflow:hidden; line-height:1.25; }
+  .center { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+  .watermark { position:absolute; opacity:.14; }
+  .window { position:relative; width:720px; background:var(--window); color:var(--ink); }
+  .titlebar { height:52px; display:flex; align-items:center; padding:0 20px; color:var(--soft); font-size:21px; }
+  .titlebar span { flex:1; } .titlebar b { font-weight:400; font-size:18px; white-space:pre; }
+  .body { background:var(--body) repeating-linear-gradient(90deg, transparent 0 2px, var(--stripe) 2px 4px, transparent 4px 6px); padding:20px; }
+  .wrow { display:flex; align-items:center; margin-bottom:4px; }
+  .wrow label { width:140px; color:var(--soft); font-size:22px; }
+  .wrow div { flex:1; background:#fff; padding:12px; font-family:monospace; font-size:19px; }
+  .status { margin:12px 0 0 140px; display:inline-block; min-width:220px; text-align:center; background:var(--window); padding:12px; font-size:21px; }
+  .foot { display:flex; align-items:flex-end; padding:20px; }
+  .foot p { flex:1; min-width:0; overflow-wrap:anywhere; color:var(--soft); font-size:15px; padding-right:16px; }
+  .foot .by { text-align:right; font-size:14px; } .foot .by img { display:block; }
+  .profile { position:absolute; inset:0; background:var(--navy); display:flex; flex-direction:column; }
+  .bar { height:26px; background:var(--bar); color:var(--ink); font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:flex-end; padding-right:136px; }
+  .band { height:86px; background:var(--calm); display:flex; align-items:center; justify-content:space-between; padding:0 136px; }
+  .panel { flex:1; display:flex; padding:28px 64px 0 48px; min-height:0; }
+  .panel.override { padding:28px 48px 32px 48px; }
+  .column { width:440px; }
+  .label { margin-top:20px; font-size:15px; }
+  .field { background:var(--field); color:var(--ink); padding:3px 8px; font-size:21px; font-weight:700; }
+  .pair { display:flex; } .pair > div:first-child { flex:var(--first, 1); margin-right:16px; } .pair > div:last-child { flex:1; }
+  .note { margin-top:48px; color:var(--muted); font-size:13px; }
+  .right { flex:1; display:flex; flex-direction:column; align-items:center; }
+  .battery { width:360px; background:var(--calm); display:flex; align-items:center; justify-content:flex-end; padding:8px; font-weight:700; }
+  .battery span { text-align:right; font-size:17px; white-space:pre; } .battery b { font-size:38px; margin:0 8px 0 20px; }
+  .ring { margin-top:36px; width:400px; height:400px; position:relative; display:flex; align-items:center; justify-content:center; }
+  .ring > svg:first-child { position:absolute; inset:0; }
+  .override-header .band { background:var(--band); }
+  .alarm { background:var(--band); text-align:center; padding:14px; font-size:34px; font-weight:700; }
+  .override .column { margin-right:32px; }
+  .terminal { flex:1; background:var(--terminal); display:flex; flex-direction:column; min-width:0; }
+  .tabs { height:40px; background:var(--bar); display:flex; align-items:flex-end; padding-left:12px; }
+  .tabs span { height:32px; background:var(--window); color:var(--ink); font-family:monospace; font-size:15px; display:flex; align-items:center; padding:0 14px; white-space:pre; }
+  .log { flex:1; display:flex; flex-direction:column; justify-content:flex-end; padding:16px; font-family:monospace; font-size:15px; white-space:pre; line-height:1.5; }
+  .rec { position:absolute; top:46px; left:50%; transform:translateX(-50%); display:flex; align-items:center; background:var(--terminal);
+         padding:10px; color:var(--rec); font-size:18px; font-weight:700; }
+  .rec i { width:22px; height:22px; border-radius:50%; background:var(--rec); margin-right:8px; display:block; }
+</style>
+<body>
+<script>
+  const brand = "../../app/src/main/res/drawable-nodpi/";
+  const wordmark = (name) => `<img src="${brand}${name}.png" width="204" height="52" alt="ctOS">`;
+  const emblem = (size, extra = "") => `<img ${extra} src="${brand}ctos_emblem.png" width="${size}" height="${size}" alt="">`;
+  const ring = (percent) => `<svg width="400" height="400" fill="none" stroke-width="30"><circle cx="200" cy="200" r="185" stroke="#ffffff22"/>
+    <circle cx="200" cy="200" r="185" stroke="#fff" pathLength="100" stroke-dasharray="${percent} 100" transform="rotate(-90 200 200)"/></svg>`;
+  const field = (label, value, style = "") => `<div class="label">${label}</div><div class="field" style="${style}">${value}</div>`;
+  const state = new URLSearchParams(location.search).get("state") || "online";
+
+  const connect = ({ host, device, key, phase, detail }) => `<div class="center">${emblem(640, 'class="watermark"')}<div class="window">
+    <div class="titlebar"><span>Connect to ctOS server…</span><b>—    □    ×</b></div>
+    <div class="body">
+      <div class="wrow"><label>Host</label><div>${host}</div></div>
+      <div class="wrow"><label>Device</label><div>${device}</div></div>
+      <div class="wrow"><label>Key</label><div style="font-size:17px">${key}</div></div>
+      <div class="status">${phase}</div>
+    </div>
+    <div class="foot"><p>${detail}</p><div class="by">POWERED BY${wordmark("ctos_wordmark_dark")}</div></div>
+  </div></div>`;
+
+  const pairing = ({ host, key, button, detail }) => `<div class="center">${emblem(640, 'class="watermark"')}<div class="window">
+    <div class="titlebar"><span>Connect to ctOS server…</span><b>—    □    ×</b></div>
+    <div class="body">
+      <div class="wrow"><label>Host</label><div>${host}</div></div>
+      <div class="wrow"><label>Server key</label><div style="font-size:17px">${key}</div></div>
+      <div class="status">${button}</div>
+    </div>
+    <div class="foot"><p>${detail}</p><div class="by">POWERED BY${wordmark("ctos_wordmark_dark")}</div></div>
+  </div></div>`;
+
+  const header = (battery) => `<div class="bar">BATTERY ${battery}</div><div class="band">${wordmark("ctos_wordmark")}${emblem(58)}</div>`;
+  const idle = (battery, percent) => `<div class="profile">${header(battery)}<div class="panel">
+    <div class="column">${field("NAME", "Buddy Lobby")}
+      <div class="pair" style="--first:2"><div>${field("DEVICE ID", "dev-4f2a9c01d7e3")}</div><div>${field("MODEL", "Buddy")}</div></div>
+      ${field("SERVER", "https://ctos.example.org")}${field("ROBOT", "Ready to take commands")}
+      <div class="note">LINK ENCRYPTED. NOBODY IS CONTROLLING THIS ROBOT.</div></div>
+    <div class="right"><div class="battery"><span>BATTERY\nLEVEL</span><b>${battery}</b></div><div class="ring">${ring(percent)}${emblem(220, 'style="position:relative"')}</div></div>
+  </div></div>`;
+
+  const log = ["18:40:12 [ !! ] Control taken by Camille Martin (operator)", "18:40:12 [ .. ] Order speak received",
+    "18:40:14 [ OK ] Order speak done", "18:40:19 [ -- ] Camera on", "18:40:23 [ !! ] Live control: drive",
+    "18:40:27 [ -- ] Drive stream lost, robot stopped"];
+  const override = (lines) => `<div class="profile override-header">${header("77 %")}<div class="panel override">
+    <div class="column"><div class="alarm">REMOTE OVERRIDE</div>${field("REMOTELY CONTROLLED BY", "Camille Martin", "font-size:40px")}
+      <div class="pair"><div>${field("ROLE", "operator")}</div><div>${field("SINCE", "18:40")}</div></div>
+      ${field("ROBOT", "Ready to take commands")}</div>
+    <div class="terminal"><div class="tabs"><span>override.log   ×</span></div><div class="log">${lines.join("\n")}</div></div>
+  </div></div>`;
+  const recording = `<div class="rec"><i></i>REC</div>`;
+
+  const empty = { host: "-", device: "-", key: "-" };
+  const unregistered = { host: "https://ctos.example.org", device: "-",
+    key: "5CCC F244 7AD1 5DAE AE8E 72B9 737F A20D<br>1B13 50AB 33F0 9C41 77D2 0E86 B4A1 29FD" };
+  const registered = { ...unregistered, device: "dev-4f2a9c01d7e3" };
+
+  document.write({
+    starting: connect({ ...empty, phase: "Starting", detail: "" }),
+    setup: pairing({ host: '<span style="color:var(--soft)">ctos.example.org</span>', key: "-", button: "Setup required",
+      detail: "Type the address of the ctOS server in Host" }),
+    pairing: pairing({ host: "ctos.example.org",
+      key: "3C67 AAEE 7C39 D40F EE30 9092 B6FA 17B1<br>EB7F 153B C6C2 2AE2 9389 CA6C A85D CAB4", button: "Connect",
+      detail: "Compare the server key with the fingerprint on the console's Enrollment page, then press Connect" }),
+    identity: connect({ ...unregistered, phase: "Starting", detail: "" }),
+    offline: connect({ ...unregistered, phase: "Offline", detail: "Server unreachable: failed to connect to ctos.example.org" }),
+    registered: connect({ ...registered, phase: "Starting", detail: "" }),
+    approval: connect({ ...registered, phase: "Waiting for approval", detail: "Compare the fingerprint in the console and approve" }),
+    connecting: connect({ ...registered, phase: "Connecting", detail: "" }),
+    connected: idle("-", 0),
+    online: idle("77 %", 77),
+    takeover: override(log.slice(0, 1)),
+    controlled: override(log) + recording,
+  }[state]);
+</script>

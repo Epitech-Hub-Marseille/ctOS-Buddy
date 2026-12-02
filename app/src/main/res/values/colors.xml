@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Taken from the ctOS screens of Watch Dogs: navy, light grey windows and fields. Red (band) is
+         kept for remote override and recording, so the idle screen uses slate instead. -->
+    <color name="surface">#000000</color>
+    <color name="navy">#0B1730</color>
+    <color name="band">#C41A3D</color>
+    <color name="band_idle">#2A3650</color>
+    <color name="system_bar">#D6D8DB</color>
+    <color name="window">#ECEDEF</color>
+    <color name="window_body">#D3D5D9</color>
+    <color name="window_stripe">#C3C6CC</color>
+    <color name="field">#D9DBDE</color>
+    <color name="ink">#15181D</color>
+    <color name="ink_soft">#4E5663</color>
+    <color name="text">#FFFFFF</color>
+    <color name="muted">#9AA6BD</color>
+    <color name="ring_track">#22FFFFFF</color>
+    <color name="terminal">#050608</color>
+    <color name="recording">#FF2D2D</color>
+</resources>

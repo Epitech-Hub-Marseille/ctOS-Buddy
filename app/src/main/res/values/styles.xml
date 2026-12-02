@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- BuddyTheme comes with the SDK and is transparent so the face shows through. This one keeps
+         its base but paints an opaque window, which hides the face on purpose. -->
+    <style name="CtosTheme" parent="BuddyTheme">
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowIsTranslucent">false</item>
+    </style>
+
+    <!-- Profile screen: small white capitals over a light grey box. -->
+    <style name="FieldLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">7.5sp</item>
+    </style>
+
+    <style name="Field">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@color/field</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:paddingTop">1.5dp</item>
+        <item name="android:paddingBottom">1.5dp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">10.5sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- Connection window: grey label on the left, white monospace box. -->
+    <style name="WindowLabel">
+        <item name="android:layout_width">70dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/ink_soft</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <style name="WindowField">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@android:color/white</item>
+        <item name="android:padding">6dp</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">9.5sp</item>
+    </style>
+
+    <style name="WindowButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">70dp</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:background">@color/window</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:foreground">?android:attr/selectableItemBackground</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">110dp</item>
+        <item name="android:padding">6dp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">10.5sp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="WindowRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">2dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+</resources>

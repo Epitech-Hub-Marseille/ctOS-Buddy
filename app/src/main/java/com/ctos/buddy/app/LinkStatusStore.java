@@ -1,0 +1,177 @@
+package com.ctos.buddy.app;
+
+import com.ctos.buddy.link.ControlActivityLog;
+import com.ctos.buddy.link.ControllerInfo;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * The service writes, the activity reads. Kept in memory on purpose: the screen only needs the
+ * live state, and the service owns the real connection. Listeners are called on the writer's
+ * thread, the activity hops to the main thread itself.
+ */
+final class LinkStatusStore {
+    interface Listener {
+        void onStatus(LinkStatus status);
+    }
+
+    private static final LinkStatusStore INSTANCE = new LinkStatusStore();
+
+    private final List<Listener> listeners = new CopyOnWriteArrayList<>();
+    private final ControlActivityLog activity = new ControlActivityLog(System::currentTimeMillis);
+
+    private LinkStatus.Phase phase = LinkStatus.Phase.STARTING;
+    private String detail = "";
+    private String serverUrl = "";
+    private String deviceName = "";
+    private String deviceId = "";
+    private String fingerprint = "";
+    private int batteryPercent = LinkStatus.BATTERY_UNKNOWN;
+    private ControllerInfo controller = ControllerInfo.none();
+    private String controlSince = "";
+    private boolean cameraActive;
+    private boolean robotReady;
+    private boolean isPairingAllowed;
+    private String offerUrl = "";
+    private String offerFingerprint = "";
+    private boolean canChangeServer;
+
+    static LinkStatusStore get() {
+        return INSTANCE;
+    }
+
+    synchronized LinkStatus current() {
+        return new LinkStatus(phase, detail, serverUrl, deviceName, deviceId, fingerprint, batteryPercent,
+                controller, controlSince, cameraActive, robotReady, activity.lines(), isPairingAllowed, offerUrl,
+                offerFingerprint, canChangeServer);
+    }
+
+    void addListener(Listener listener) {
+        listeners.add(listener);
+        listener.onStatus(current());
+    }
+
+    void removeListener(Listener listener) {
+        listeners.remove(listener);
+    }
+
+    void setPhase(LinkStatus.Phase newPhase, String newDetail) {
+        synchronized (this) {
+            phase = newPhase;
+            detail = newDetail != null ? newDetail : "";
+        }
+        publish();
+    }
+
+    void setIdentity(String newServerUrl, String newDeviceName, String newDeviceId, String newFingerprint) {
+        synchronized (this) {
+            serverUrl = newServerUrl;
+            deviceName = newDeviceName;
+            deviceId = newDeviceId;
+            fingerprint = newFingerprint;
+        }
+        publish();
+    }
+
+    void setPairingAllowed(boolean allowed) {
+        synchronized (this) {
+            isPairingAllowed = allowed;
+        }
+        publish();
+    }
+
+    /** The key waiting to be accepted, both empty when there is none, and what to tell the installer. */
+    void setOffer(String url, String keyFingerprint, String message) {
+        synchronized (this) {
+            offerUrl = url;
+            offerFingerprint = keyFingerprint;
+            detail = message;
+        }
+        publish();
+    }
+
+    void setCanChangeServer(boolean allowed) {
+        synchronized (this) {
+            canChangeServer = allowed;
+        }
+        publish();
+    }
+
+    /** Back to the initial state, before connecting to another server. Robot readiness is kept. */
+    void reset() {
+        synchronized (this) {
+            phase = LinkStatus.Phase.STARTING;
+            detail = serverUrl = deviceName = deviceId = fingerprint = "";
+            offerUrl = offerFingerprint = controlSince = "";
+            isPairingAllowed = canChangeServer = cameraActive = false;
+            controller = ControllerInfo.none();
+            activity.onController(controller);
+        }
+        publish();
+    }
+
+    void setBatteryPercent(int percent) {
+        synchronized (this) {
+            batteryPercent = percent;
+        }
+        publish();
+    }
+
+    void setController(ControllerInfo newController) {
+        synchronized (this) {
+            if (!newController.active) {
+                controlSince = "";
+            } else if (!controller.active) {
+                controlSince = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
+            }
+            controller = newController;
+            activity.onController(newController);
+        }
+        publish();
+    }
+
+    void setCameraActive(boolean active) {
+        synchronized (this) {
+            cameraActive = active;
+        }
+        publish();
+    }
+
+    void setRobotReady(boolean ready) {
+        synchronized (this) {
+            robotReady = ready;
+        }
+        publish();
+    }
+
+    void commandReceived(String action, boolean isLiveControl) {
+        activity.commandReceived(action, isLiveControl);
+        publish();
+    }
+
+    void commandSucceeded(String action) {
+        activity.commandSucceeded(action);
+        publish();
+    }
+
+    void commandFailed(String action, String message) {
+        activity.commandFailed(action, message);
+        publish();
+    }
+
+    /** Recorded only during a control session, see ControlActivityLog. */
+    void addEvent(String text) {
+        activity.event(text);
+        publish();
+    }
+
+    private void publish() {
+        LinkStatus snapshot = current();
+        for (Listener listener : listeners) {
+            listener.onStatus(snapshot);
+        }
+    }
+}
