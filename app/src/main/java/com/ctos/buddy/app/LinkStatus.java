@@ -22,6 +22,7 @@ final class LinkStatus {
     /** Time of day the current control session started, empty while nobody is in control. */
     final String controlSince;
     final boolean cameraActive;
+    final boolean microphoneActive;
     final boolean robotReady;
     /** Activity of the current control session, oldest first. */
     final List<String> activity;
@@ -44,7 +45,7 @@ final class LinkStatus {
                int batteryPercent, ControllerInfo controller, String controlSince, boolean cameraActive,
                boolean robotReady, List<String> activity, boolean isPairingAllowed, String offerUrl,
                String offerFingerprint, boolean canChangeServer, boolean isParking, boolean isCharging,
-               Bitmap picture, boolean isPictureSelected) {
+               Bitmap picture, boolean isPictureSelected, boolean microphoneActive) {
         this.phase = phase;
         this.detail = detail;
         this.serverUrl = serverUrl;
@@ -65,5 +66,6 @@ final class LinkStatus {
         this.isCharging = isCharging;
         this.picture = picture;
         this.isPictureSelected = isPictureSelected;
+        this.microphoneActive = microphoneActive;
     }
 }

@@ -52,4 +52,6 @@
     <string name="picture_tab">image.jpg   ×</string>
     <string name="picture_description">Picture sent by the operator</string>
     <string name="recording">REC</string>
+    <string name="recording_with_sound">REC + MIC</string>
+    <string name="recording_sound">MIC</string>
 </resources>

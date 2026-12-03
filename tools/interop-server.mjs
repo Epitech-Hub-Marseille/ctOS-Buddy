@@ -16,12 +16,14 @@ const fixture = JSON.parse(readFileSync("link/src/test/resources/link-fixture.js
 const server = link.generateIdentity();
 writeFileSync(keyOutFile, server.publicKey);
 
-const seen = { capabilities: false, telemetry: false, ordersDone: false, video: false, videoStopped: false };
+const seen = { capabilities: false, telemetry: false, ordersDone: false, video: false, videoStopped: false, audio: false };
 const FRAMES_BEFORE_STOP = 3;
 const STOP_GRACE_MS = 300;
 const QUIET_CHECK_MS = 800;
 const KEY_PICTURE_BYTES = 90_000;
 const SCREEN_BYTES = 60_000; // more than fits one part
+const SPEECH_BYTES = 3_200;
+const CLIP_BYTES = 64_000; // two parts
 let frameCount = 0;
 let stopSentAt = 0;
 const succeeded = new Set();
@@ -75,17 +77,21 @@ wss.on("connection", (socket) => {
       const parsed = link.parseDeviceMessage(channel.decrypt(data).toString());
       if (!parsed.ok) throw new Error(parsed.error);
       const message = parsed.message;
-      if (message.type === "video.frame") {
+      if (message.type === "audio.frame") {
+        seen.audio ||= Buffer.from(message.payload.data, "base64").length === SPEECH_BYTES;
+      } else if (message.type === "video.frame") {
         onFrame(message.payload);
       } else if (message.type === "capabilities.report") {
         seen.capabilities = message.payload.protocol === "buddy.v1" && message.payload.actions.length === 13
           && message.payload.video?.codec === "h264"
-          && message.payload.screen?.maxImageBytes > 0;
+          && message.payload.screen?.maxImageBytes > 0
+          && message.payload.audio?.sampleRate === 16000;
         send("command", { commandId: "c1", action: "speak", params: { text: "hi" }, direct: false });
         send("command", { commandId: "c2", action: "set_mood", params: { mood: "happy" }, direct: false });
         send("command", { commandId: "c3", action: "move_to", params: { forwardM: 1, turnDeg: 90 }, direct: false });
         send("session.controller", { active: true, userName: "Test Operator", role: "operator" });
         sendScreenImage(send);
+        sendSounds(send);
         send("video.start", { fps: 5 });
         // A short drive stream, then silence: the robot must stop by itself.
         let ticks = 0;
@@ -111,6 +117,13 @@ function sendScreenImage(send) {
   const picture = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(SCREEN_BYTES - 3)]).toString("base64");
   send("screen.image", { data: picture.slice(0, link.MAX_SCREEN_IMAGE_PART_CHARS), end: false });
   send("screen.image", { data: picture.slice(link.MAX_SCREEN_IMAGE_PART_CHARS), end: true });
+}
+
+function sendSounds(send) {
+  send("audio.talk", { data: Buffer.alloc(SPEECH_BYTES).toString("base64") });
+  const clip = Buffer.alloc(CLIP_BYTES).toString("base64");
+  send("audio.clip", { data: clip.slice(0, link.MAX_AUDIO_CHARS), end: false });
+  send("audio.clip", { data: clip.slice(link.MAX_AUDIO_CHARS), end: true });
 }
 
 function finish() {

@@ -50,6 +50,8 @@ final class LinkSession {
     private final Thread setupThread = new Thread(this::setUp, "link-setup");
     private DeviceLinkClient client;
     private CameraStreamer camera;
+    private MicrophoneStreamer microphone;
+    private final Speaker speaker = new Speaker();
     private MotionWatchdog watchdog;
     private volatile boolean isClosed;
 
@@ -71,7 +73,9 @@ final class LinkSession {
         autoPark.cancel(System.currentTimeMillis());
         if (camera != null) {
             camera.stop();
+            microphone.stop();
         }
+        speaker.close();
         if (client != null) {
             client.stop();
         }
@@ -159,6 +163,7 @@ final class LinkSession {
                 Enrollment.deviceSocketUrl(config.serverUrl), deviceId, identity.privateKey, serverKey,
                 new RobotCommandHandler(wheelSafety, headSafety, zoom, autoPark, RobotHost::current), new Events());
         camera = new CameraStreamer(context, client, zoom);
+        microphone = new MicrophoneStreamer(client);
         client.start();
         timers.scheduleWithFixedDelay(this::sendTelemetry, TELEMETRY_INTERVAL_MS, TELEMETRY_INTERVAL_MS, TimeUnit.MILLISECONDS);
         watchdog = new MotionWatchdog(wheelSafety, headSafety, RobotHost::current, status::addEvent);
@@ -186,6 +191,7 @@ final class LinkSession {
             metrics.addProperty("batterySource", "tablet");
         }
         metrics.addProperty("camera", status.current().cameraActive ? "on" : "off");
+        metrics.addProperty("microphone", status.current().microphoneActive ? "on" : "off");
         if (robot != null) {
             robot.addReadings(metrics);
         }
@@ -203,15 +209,17 @@ final class LinkSession {
         return manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
     }
 
-    /** The server asks for frames only while someone watches, the REC dot follows the camera. */
-    private synchronized void startCamera(int framesPerSecond) {
+    /** The server asks for these only while someone watches, the REC dot follows camera and microphone. */
+    private synchronized void startCapture(int framesPerSecond) {
         if (!isClosed) {
             camera.start(framesPerSecond);
+            microphone.start();
         }
     }
 
-    private synchronized void stopCamera() {
+    private synchronized void stopCapture() {
         camera.stop();
+        microphone.stop();
         zoom.reset(); // the next watcher starts with the whole picture
     }
 
@@ -232,7 +240,9 @@ final class LinkSession {
             Log.i(TAG, "returning to base");
             if (camera != null) {
                 camera.setSuspended(true); // docking looks for the station with this camera
+                microphone.setSuspended(true);
             }
+            speaker.stop();
             report(() -> {
                 status.setParking(true);
                 status.addEvent("Returning to base, camera paused");
@@ -245,6 +255,7 @@ final class LinkSession {
             Log.i(TAG, outcome);
             if (camera != null) {
                 camera.setSuspended(false);
+                microphone.setSuspended(false);
             }
             report(() -> {
                 status.setParking(false);
@@ -277,6 +288,7 @@ final class LinkSession {
         public void onController(ControllerInfo controller) {
             report(() -> status.setController(controller));
             if (!controller.active) {
+                speaker.stop();
                 wheelSafety.forceStopOnNextCheck();
                 headSafety.forceStopOnNextCheck();
             }
@@ -297,13 +309,33 @@ final class LinkSession {
         }
 
         @Override
+        public void onSpeech(byte[] pcm) {
+            if (!status.current().isParking && speaker.say(pcm)) {
+                report(() -> status.addEvent("The operator is speaking"));
+            }
+        }
+
+        @Override
+        public void onSoundClip(byte[] pcm) {
+            if (!status.current().isParking) {
+                speaker.play(pcm);
+                report(() -> status.addEvent("Playing a sound"));
+            }
+        }
+
+        @Override
+        public void onAudioStop() {
+            speaker.stop();
+        }
+
+        @Override
         public void onVideoStart(int framesPerSecond) {
-            startCamera(framesPerSecond);
+            startCapture(framesPerSecond);
         }
 
         @Override
         public void onVideoStop() {
-            stopCamera();
+            stopCapture();
         }
 
         @Override

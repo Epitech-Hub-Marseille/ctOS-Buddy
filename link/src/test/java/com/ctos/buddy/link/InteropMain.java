@@ -20,6 +20,9 @@ public final class InteropMain {
     private static final long WAIT_MS = 10_000;
     /** Size of the picture tools/interop-server.mjs sends, larger than one part. */
     private static final int SCREEN_BYTES = 60_000;
+    /** Sizes of the speech and clip tools/interop-server.mjs sends. */
+    private static final int SPEECH_BYTES = 3_200;
+    private static final int CLIP_BYTES = 64_000;
     private static final int SYNTHETIC_KEY_BYTES = 90_000;
     private static final int SYNTHETIC_DELTA_BYTES = 5_000;
 
@@ -43,6 +46,20 @@ public final class InteropMain {
                 if (jpeg != null) {
                     robot.calls.add("screen:" + jpeg.length);
                 }
+            }
+
+            @Override
+            public void onSpeech(byte[] pcm) {
+                robot.calls.add("speech:" + pcm.length);
+            }
+
+            @Override
+            public void onSoundClip(byte[] pcm) {
+                robot.calls.add("clip:" + pcm.length);
+            }
+
+            @Override
+            public void onAudioStop() {
             }
 
             @Override
@@ -101,6 +118,7 @@ public final class InteropMain {
             if (cameraRunning.get()) {
                 boolean isKey = frame % 3 == 0;
                 video.send(syntheticPicture(isKey), isKey);
+                holder[0].sendAudio(new byte[LinkConstants.AUDIO_PIECE_BYTES]);
                 frame++;
             }
             Thread.sleep(200);
@@ -110,7 +128,8 @@ public final class InteropMain {
 
         System.out.println("robot calls: " + robot.calls);
         boolean ok = robot.saw("speak:hi") && robot.saw("mood:happy") && robot.saw("move:1.0,90.0")
-                && robot.saw("drive:0.1,0.0") && robot.saw("stop") && robot.saw("screen:" + SCREEN_BYTES) && frame > 0 && !cameraRunning.get();
+                && robot.saw("drive:0.1,0.0") && robot.saw("stop") && robot.saw("screen:" + SCREEN_BYTES)
+                && robot.saw("speech:" + SPEECH_BYTES) && robot.saw("clip:" + CLIP_BYTES) && frame > 0 && !cameraRunning.get();
         System.out.println(ok ? "simulator ok" : "simulator FAILED");
         System.exit(ok ? 0 : 1);
     }

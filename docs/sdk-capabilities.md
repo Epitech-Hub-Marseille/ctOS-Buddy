@@ -83,7 +83,7 @@ The second camera (id 1) is the "zoom camera". The guide marks it "NOT SUPPORTED
 | Pitch, speed, voice | Not used |
 | Speech to text: Cerence tasks, Google STT, VoCon grammars, GSpeech | Not used |
 
-The app does not open the microphone and sends no audio.
+The app records and plays sound through the Android audio classes, not the SDK (decision 0008). The SDK has no call for raw sound.
 
 ## Face, screen and behaviours
 
@@ -104,7 +104,6 @@ Roughly in order of usefulness for remote operation:
 1. Cliff sensors in telemetry, and a refusal to drive towards a drop. Needs the position of each of the seven sensors, measured on the robot.
 2. Obstacle stop for live drive, using the distance sensors.
 3. QR or ArUco reading as an order that returns what the robot sees.
-4. Microphone audio to the console. Needs an audio message in ctos-api-contract and, on BuddyOS 1.5, bypassing the wake word.
-5. Follow me and random stroll. These drive the robot on their own, outside the 500 ms dead-man rule, so they need their own stop behaviour first.
+4. Follow me and random stroll. These drive the robot on their own, outside the 500 ms dead-man rule, so they need their own stop behaviour first.
 
 Face recognition is possible in the SDK. It processes biometric data and should not be added without a decision on consent and retention.

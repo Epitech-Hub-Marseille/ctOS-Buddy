@@ -92,6 +92,8 @@ Parking uses the BuddyOS docking routine and needs the official station (`docs/d
 
 If no `drive` or `head` command arrives for 500 ms, what was moving stops. Telemetry carries the parking state, speech volume, head angles, distance sensors, touched zones, charging state and ambient sound level. The override screen follows the server's `session.controller` message. The camera runs only while a console user watches it, as H.264 at 1280x960 and 30 pictures a second (`docs/decisions/0002-video.md`). The console needs https or localhost to decode it.
 
+While the camera is watched the robot also sends the sound of its microphone, and shows REC + MIC. Operators can talk through the robot and play soundboard clips (`docs/decisions/0008-audio.md`).
+
 The neck pad and the zoom buttons live in the console (`ctOS`, device page). The other orders get their forms from the capability report. See `docs/decisions/0005-controls.md`, and `docs/sdk-capabilities.md` for what the robot offers beyond this.
 
 ## Not verified yet
