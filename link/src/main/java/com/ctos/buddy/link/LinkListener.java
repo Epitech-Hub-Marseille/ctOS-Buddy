@@ -1,6 +1,7 @@
 package com.ctos.buddy.link;
 
 import com.ctos.buddy.link.people.EnrolmentRequest;
+import com.ctos.buddy.link.people.FaceObservation;
 import com.ctos.buddy.link.people.Person;
 import com.ctos.buddy.link.phone.PhoneAccount;
 import java.util.List;
@@ -52,6 +53,12 @@ public interface LinkListener {
 
     /** Everyone whose face the robot may keep. */
     void onPeople(List<Person> people);
+
+    /** Whether the connected server recognises faces in pictures sent to it. False once disconnected. */
+    void onServerRecognition(boolean isOffered);
+
+    /** The answer to a picture sent for recognition. */
+    void onFacesSeen(int ref, boolean isFailed, List<FaceObservation> faces);
 
     /** An admin removed this robot from the server, nothing it was entrusted with may stay. */
     void onRevoked();

@@ -33,6 +33,11 @@ class EnrolmentsTest {
         }
 
         @Override
+        public void onSamples(String personId, List<byte[]> pictures) {
+            answers.add(pictures.size() + " samples");
+        }
+
+        @Override
         public void onAnswer(String personId, String outcome, String photo, String message) {
             answers.add(outcome + (photo != null ? " with photo" : "") + (message != null ? ": " + message : ""));
         }
@@ -49,6 +54,15 @@ class EnrolmentsTest {
         assertNull(shown);
         assertEquals(List.of(ADA.personId), faces.saved);
         assertEquals(List.of("accepted with photo"), answers);
+    }
+
+    @Test
+    void gives_the_server_pictures_before_the_answer_when_the_person_was_told() {
+        enrolments.ask(new EnrolmentRequest(ADA.personId, "Ada", "admin", "Camille", true), 0);
+
+        enrolments.accept(ADA.personId);
+
+        assertEquals(List.of("2 samples", "accepted with photo"), answers);
     }
 
     @Test

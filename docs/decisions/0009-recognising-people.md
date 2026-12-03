@@ -4,7 +4,7 @@
 The robot should recognise people who agreed to it, and follow them on an operator's order (decision 0011). The server rules are in `ctos-api-contract` decision 0010.
 
 ## Decision
-- Recognition runs on the robot with the BuddyOS Vision service. The server never receives a face signature, only a small photo.
+- The robot recognises with the BuddyOS Vision service. When the server recognises too, it is asked first and the robot is the fallback (decision 0013).
 - A face is taken only after the person pressed Accept on the robot screen, below a text that says what is kept. An unanswered question goes away after two minutes. Nothing can be asked while the app is not on screen.
 - After Accept the screen shows the camera picture, mirrored, with an outline for the face and a box around the face found. It stays on the robot and is not stored. The screen lists the steps, counts down while the person steps back, and says what is wrong with the picture (nobody, several faces, face cut off). The Vision service refuses to save a face near the border. The result and its reason stay on the screen for 20 seconds or until closed.
 - Six pictures are saved under the person's id: from the front, with the head turned a little left and right, chin up, chin down, and from one step further back. The recogniser compares with every saved picture and keeps the closest. The front picture is required within 25 seconds, each other pose is skipped after 10, and fewer than 3 pictures fails the enrolment. The camera cannot tell how far a head is turned, the person is asked and given 3 seconds.
@@ -20,12 +20,11 @@ The robot should recognise people who agreed to it, and follow them on an operat
 - The recogniser always names its closest saved face, even for a stranger, so the app only accepts a similarity of 0.40 or more.
 
 ## Alternatives rejected
-- Recognising on the server from the video: face signatures of everyone in view would leave the robot, and it would only work while someone watches.
+- Recognising on the server from the video: it would only work while someone watches.
 - BuddyOS follow me and watch me tasks: they take no target, so they cannot follow a particular person.
 - Recognising whenever the camera is on: it would identify people without anyone asking for it. The view is a separate switch.
 - Sending the face boxes to the console and drawing them over the normal video: the Vision service and the video cannot both hold the camera.
 - Normal video, handing the camera to the Vision service only to recognise: the service only compares faces of its own camera picture, and each handover freezes the video.
-- Recognising on the server to free the robot: face signatures would leave the robot, and fetching pictures limits the view, not comparing.
 
 ## Trade-offs
 - Every robot learns faces for itself, a person accepts on each one.
@@ -48,4 +47,4 @@ The robot should recognise people who agreed to it, and follow them on an operat
 - Effect: the deleted face stays in the copy until the next change of the database overwrites it. The service does not load the copy by itself.
 
 ## Not verified
-Single-picture enrolment succeeded on the robot, matching was unreliable. The recognition view runs there and reads pictures while faces are compared. Not yet tried or measured: enrolment with six pictures, naming a person, the console video drawn onto the encoder, and the 0.40 limit. The app logs the closest saved face and score during the view (`LiveRecognition`) to tune it.
+Single-picture enrolment succeeded on the robot, matching was unreliable. The recognition view runs there and reads pictures while faces are compared. Not measured: how often enrolment with six pictures succeeds, how well the robot names people from them, the console video drawn onto the encoder, and the 0.40 limit. The app logs the closest saved face and score during the view (`LiveRecognition`) to tune it.

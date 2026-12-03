@@ -9,9 +9,9 @@ final class ScreenImageAssembler {
     private boolean isTooLarge;
 
     /**
-     * @return the whole JPEG once its last part arrived, null before that
+     * @return the whole JPEG or GIF once its last part arrived, null before that
      * @throws IllegalArgumentException when a part is not base64, or the finished picture is too large
-     *         or not a JPEG. The assembler is then ready for the next picture.
+     *         or neither a JPEG nor a GIF. The assembler is then ready for the next picture.
      */
     synchronized byte[] add(String base64Part, boolean isLast) {
         if (!isTooLarge) {
@@ -23,11 +23,11 @@ final class ScreenImageAssembler {
         byte[] picture = received.toByteArray();
         boolean wasTooLarge = isTooLarge;
         reset();
-        if (wasTooLarge) {
-            throw new IllegalArgumentException("Picture is larger than " + LinkConstants.SCREEN_IMAGE_MAX_BYTES + " bytes");
+        if (wasTooLarge || isJpeg(picture) && picture.length > LinkConstants.SCREEN_IMAGE_MAX_BYTES) {
+            throw new IllegalArgumentException("Picture is too large");
         }
-        if (!isJpeg(picture)) {
-            throw new IllegalArgumentException("Picture is not a JPEG");
+        if (!isJpeg(picture) && !isGif(picture)) {
+            throw new IllegalArgumentException("Picture is neither a JPEG nor a GIF");
         }
         return picture;
     }
@@ -45,12 +45,18 @@ final class ScreenImageAssembler {
             reset();
             throw new IllegalArgumentException("Picture part is not base64", error);
         }
-        if (received.size() + bytes.length > LinkConstants.SCREEN_IMAGE_MAX_BYTES) {
+        // The kind is only known once the picture is whole, so parts are held up to the larger limit.
+        if (received.size() + bytes.length > LinkConstants.SCREEN_ANIMATION_MAX_BYTES) {
             isTooLarge = true;
             received.reset();
         } else {
             received.write(bytes, 0, bytes.length);
         }
+    }
+
+    private static boolean isGif(byte[] picture) {
+        return picture.length > 6 && picture[0] == 'G' && picture[1] == 'I' && picture[2] == 'F' && picture[3] == '8'
+                && (picture[4] == '7' || picture[4] == '9') && picture[5] == 'a';
     }
 
     private static boolean isJpeg(byte[] picture) {

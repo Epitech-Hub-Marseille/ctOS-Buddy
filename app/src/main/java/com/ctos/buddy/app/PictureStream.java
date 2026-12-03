@@ -147,7 +147,7 @@ final class PictureStream {
         long elapsed = SystemClock.elapsedRealtime() - statsSince;
         if (elapsed >= STATS_INTERVAL_MS) {
             Log.i(TAG, String.format(Locale.ROOT, "%.1f pictures a second%s", shownSinceStats * 1_000.0 / elapsed,
-                    video != null ? ", sent to the console" : ""));
+                    video != null ? ", " + video.takeCounts() : ""));
             shownSinceStats = 0;
             statsSince = SystemClock.elapsedRealtime();
         }

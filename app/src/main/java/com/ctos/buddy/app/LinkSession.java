@@ -1,9 +1,10 @@
 package com.ctos.buddy.app;
 
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.graphics.ImageDecoder;
+import android.graphics.drawable.Drawable;
 import android.os.BatteryManager;
+import android.os.SystemClock;
 import android.util.Log;
 import com.ctos.buddy.R;
 import com.ctos.buddy.link.ActionDefinitions;
@@ -23,16 +24,21 @@ import com.ctos.buddy.link.MotionWatchdog;
 import com.ctos.buddy.link.PeopleAndPhoneCommands;
 import com.ctos.buddy.link.RobotActions;
 import com.ctos.buddy.link.RobotCommandHandler;
+import com.ctos.buddy.link.people.CentralFaces;
 import com.ctos.buddy.link.people.EnrolmentProgress;
 import com.ctos.buddy.link.people.EnrolmentRequest;
 import com.ctos.buddy.link.people.Enrolments;
+import com.ctos.buddy.link.people.FaceObservation;
 import com.ctos.buddy.link.people.Person;
 import com.ctos.buddy.link.phone.PhoneAccount;
 import com.ctos.buddy.link.phone.PhoneStatus;
 import com.ctos.buddy.link.sound.Effect;
 import com.ctos.buddy.link.sound.SoundMode;
 import com.google.gson.JsonObject;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.security.GeneralSecurityException;
 import java.security.PublicKey;
 import java.util.List;
@@ -74,6 +80,7 @@ final class LinkSession {
     private final Speaker speaker = new Speaker();
     private final RobotSounds sounds;
     private final PhoneFeature phone = new PhoneFeature(speaker, () -> microphone);
+    private final CentralFaces central = new CentralFaces(this::sendFacePicture, SystemClock::elapsedRealtime);
     private final PeopleFeature people;
     private MotionWatchdog watchdog;
     private final StatusLight light = new StatusLight();
@@ -86,7 +93,7 @@ final class LinkSession {
         // A thread per answer: a docking run reports a handful of times, and BuddyOS must not be kept waiting.
         autoPark = new AutoPark(RobotHost::current, new ParkSettings(context), new ParkingEvents(),
                 answer -> new Thread(answer, "docking-answer").start());
-        people = new PeopleFeature(context, () -> camera, wheelSafety, new EnrolmentAnswers());
+        people = new PeopleFeature(context, () -> camera, wheelSafety, central, new EnrolmentAnswers());
     }
 
     void start() {
@@ -132,6 +139,11 @@ final class LinkSession {
         if (robot != null && wheelSafety.shouldStop(System.currentTimeMillis())) {
             robot.stopWheels();
         }
+    }
+
+    private boolean sendFacePicture(int ref, String personId, byte[] jpeg) {
+        DeviceLinkClient link = client;
+        return link != null && link.sendFacePicture(ref, personId, jpeg);
     }
 
     private void checkPeopleAndPhone() {
@@ -337,15 +349,33 @@ final class LinkSession {
         zoom.reset(); // the next watcher starts with the whole picture
     }
 
-    /** Null when the data is not a picture of a sensible size. */
-    private static Bitmap decodePicture(byte[] jpeg) {
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, bounds);
-        if (bounds.outWidth <= 0 || bounds.outWidth > MAX_PICTURE_SIDE || bounds.outHeight > MAX_PICTURE_SIDE) {
+    /**
+     * A JPEG or an animated GIF. Null when the data is not a picture of a sensible size.
+     *
+     * <p>Decoded from a file on purpose: given the bytes in memory, Android 9 reads the later frames
+     * of a GIF on a thread that cannot reach Java memory and aborts the process, see decision 0007.
+     * The file is deleted at once, the decoder keeps it open for as long as it needs it.
+     */
+    private Drawable decodePicture(byte[] data) {
+        File file = null;
+        try {
+            file = File.createTempFile("screen-picture", null, context.getCacheDir());
+            try (OutputStream out = new FileOutputStream(file)) {
+                out.write(data);
+            }
+            return ImageDecoder.decodeDrawable(ImageDecoder.createSource(file), (decoder, info, source) -> {
+                if (Math.max(info.getSize().getWidth(), info.getSize().getHeight()) > MAX_PICTURE_SIDE) {
+                    throw new IllegalArgumentException("Picture is larger than " + MAX_PICTURE_SIDE + " pixels a side");
+                }
+            });
+        } catch (IOException | IllegalArgumentException error) {
+            Log.w(TAG, "the picture for the screen cannot be read: " + error.getMessage());
             return null;
+        } finally {
+            if (file != null && !file.delete()) {
+                Log.w(TAG, "the temporary copy of the picture could not be deleted");
+            }
         }
-        return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
     }
 
     private boolean isSpeakerFree() {
@@ -387,7 +417,12 @@ final class LinkSession {
 
         @Override
         public String startFollowing(String personId, String session) {
-            return people.startFollowing(personId, session, status.current().controller.userName);
+            String refusal = people.startFollowing(personId, session, status.current().controller.userName);
+            if (refusal != null) {
+                // In the system log too: the console is otherwise the only place that says why.
+                Log.i(TAG, "following refused: " + refusal);
+            }
+            return refusal;
         }
 
         @Override
@@ -427,6 +462,13 @@ final class LinkSession {
                 sounds.play(outcome, "enrolment ended", ENROLMENT_END_QUIET_MS);
             }
             status.setEnrolmentProgress(progress);
+        }
+
+        @Override
+        public void onSamples(String personId, List<byte[]> pictures) {
+            for (byte[] picture : pictures) {
+                central.offerSample(personId, picture);
+            }
         }
 
         @Override
@@ -522,7 +564,7 @@ final class LinkSession {
                 report(status::removePicture);
                 return;
             }
-            Bitmap picture = decodePicture(jpeg);
+            Drawable picture = decodePicture(jpeg);
             if (picture == null) {
                 report(() -> status.addEvent("The picture could not be read"));
             } else {
@@ -563,6 +605,16 @@ final class LinkSession {
         @Override
         public void onEnrolmentRequest(EnrolmentRequest request) {
             report(() -> people.ask(request));
+        }
+
+        @Override
+        public void onServerRecognition(boolean isOffered) {
+            central.setOffered(isOffered);
+        }
+
+        @Override
+        public void onFacesSeen(int ref, boolean isFailed, List<FaceObservation> faces) {
+            central.answer(ref, isFailed, faces);
         }
 
         @Override

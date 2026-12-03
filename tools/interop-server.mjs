@@ -16,12 +16,13 @@ const fixture = JSON.parse(readFileSync("link/src/test/resources/link-fixture.js
 const server = link.generateIdentity();
 writeFileSync(keyOutFile, server.publicKey);
 
-const seen = { capabilities: false, telemetry: false, ordersDone: false, video: false, videoStopped: false, audio: false, enrolment: false };
+const seen = { capabilities: false, telemetry: false, ordersDone: false, video: false, videoStopped: false, audio: false, enrolment: false, face: false };
 const FRAMES_BEFORE_STOP = 3;
 const STOP_GRACE_MS = 300;
 const QUIET_CHECK_MS = 800;
 const KEY_PICTURE_BYTES = 90_000;
 const SCREEN_BYTES = 60_000; // more than fits one part
+const FACE_BYTES = 90_000; // several parts
 const SPEECH_BYTES = 3_200;
 const CLIP_BYTES = 64_000; // two parts
 let frameCount = 0;
@@ -37,6 +38,15 @@ wss.on("connection", (socket) => {
   const send = (type, payload) => {
     const frame = { v: link.LINK_VERSION, id: `s${sendSeq}`, type, ts: Date.now(), seq: ++sendSeq, payload };
     socket.send(channel.encrypt(JSON.stringify(frame)));
+  };
+
+  let facePicture = "";
+  const onFacePicture = ({ ref, data, end }) => {
+    facePicture += data;
+    if (!end) return;
+    seen.face = Buffer.from(facePicture, "base64").length === FACE_BYTES;
+    facePicture = "";
+    send("face.seen", { ref, faces: [{ box: [0.1, 0.2, 0.3, 0.4], personId: "ppl-000000000001", similarity: 0.9 }] });
   };
 
   let parts = [];
@@ -79,6 +89,8 @@ wss.on("connection", (socket) => {
       const message = parsed.message;
       if (message.type === "audio.frame") {
         seen.audio ||= Buffer.from(message.payload.data, "base64").length === SPEECH_BYTES;
+      } else if (message.type === "face.picture") {
+        onFacePicture(message.payload);
       } else if (message.type === "people.enrolment") {
         seen.enrolment = message.payload.outcome === "declined";
       } else if (message.type === "video.frame") {
@@ -137,7 +149,7 @@ function sendPeopleAndPhone(send) {
   send("phone.configure", { account });
   const person = { personId: "ppl-000000000001", name: "Ada", role: "admin" };
   send("people.enrol", { ...person, requestedBy: "Test Operator" });
-  send("people.sync", { people: [{ ...person, expiresAt: "2099-01-01T00:00:00.000Z" }] });
+  send("people.sync", { people: [{ ...person, expiresAt: "2099-01-01T00:00:00.000Z" }], recognises: true });
 }
 
 function finish() {

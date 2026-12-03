@@ -12,9 +12,7 @@ import com.bfr.buddy.vision.shared.IVisionRsp;
 import com.bfr.buddysdk.BuddySDK;
 import com.bfr.buddysdk.sensors.CliffSensor;
 import com.bfr.buddysdk.sensors.CliffSensors;
-import com.bfr.buddysdk.sensors.TofSensor;
 import com.bfr.buddysdk.sensors.TouchSensor;
-import com.bfr.buddysdk.sensors.USSensor;
 import com.bfr.buddysdk.services.companion.Task;
 import com.bfr.buddysdk.services.companion.TaskCallback;
 import com.ctos.buddy.link.CommandHandler;
@@ -334,7 +332,6 @@ final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
             metrics.addProperty("ambientSoundDb", Math.round(BuddySDK.Sensors.Microphone().getAmbiantSound()));
             metrics.addProperty("touched", touchedZones());
             metrics.addProperty("floorSensors", describeFloor(floorReadings()));
-            metrics.addProperty("frontSensors", frontDistances() != null ? "ok" : "error");
             logFirstReadings(metrics);
         } catch (RuntimeException error) {
             // Sensor objects are empty until the motor board sent its first values.
@@ -350,33 +347,12 @@ final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
     @Override
     public Surroundings surroundings() {
         try {
-            return new Surroundings(frontDistances(), floorReadings(),
+            return new Surroundings(floorReadings(),
                     BuddySDK.Sensors.HeadTouchSensors().Top().isTouched());
         } catch (RuntimeException error) {
             Log.w(TAG, "the sensors cannot be read: " + error);
             return null;
         }
-    }
-
-    /** The three time-of-flight and two ultrasound sensors at the front, null when one reports an error. */
-    private static int[] frontDistances() {
-        TofSensor[] light = {BuddySDK.Sensors.TofSensors().FrontMiddle(), BuddySDK.Sensors.TofSensors().FrontLeft(),
-                BuddySDK.Sensors.TofSensors().FrontRight()};
-        USSensor[] sound = {BuddySDK.Sensors.USSensors().LeftUS(), BuddySDK.Sensors.USSensors().RightUS()};
-        int[] distances = new int[light.length + sound.length];
-        for (int index = 0; index < light.length; index++) {
-            if (light[index].getError()) {
-                return null;
-            }
-            distances[index] = light[index].getDistance();
-        }
-        for (int index = 0; index < sound.length; index++) {
-            if (sound[index].getError()) {
-                return null;
-            }
-            distances[light.length + index] = sound[index].getDistance();
-        }
-        return distances;
     }
 
     private static FloorReading[] floorReadings() {

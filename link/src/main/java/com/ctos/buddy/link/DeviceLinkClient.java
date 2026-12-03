@@ -2,7 +2,10 @@ package com.ctos.buddy.link;
 
 import com.google.gson.JsonObject;
 import com.ctos.buddy.link.people.EnrolmentRequest;
+import com.ctos.buddy.link.people.FaceBox;
+import com.ctos.buddy.link.people.FaceObservation;
 import com.ctos.buddy.link.people.Person;
+import com.ctos.buddy.link.people.Sighting;
 import com.ctos.buddy.link.phone.PhoneAccount;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -55,6 +58,7 @@ public final class DeviceLinkClient implements VideoSender.Link {
     private final ClipAssembler soundClip = new ClipAssembler();
     private final ClipAssembler announcement = new ClipAssembler();
     private final Object sendLock = new Object();
+    private volatile boolean isServerRecognising;
 
     private WebSocket socket;
     private volatile DeviceHandshake handshake;
@@ -129,6 +133,25 @@ public final class DeviceLinkClient implements VideoSender.Link {
         JsonObject payload = new JsonObject();
         payload.addProperty("data", Base64.getEncoder().encodeToString(pcm));
         return send("audio.frame", payload);
+    }
+
+    /** A camera picture for the server to recognise, in as many parts as it needs. */
+    public boolean sendFacePicture(int ref, String personId, byte[] jpeg) {
+        String data = Base64.getEncoder().encodeToString(jpeg);
+        for (int from = 0; from < data.length(); from += LinkConstants.FACE_PART_CHARS) {
+            int to = Math.min(data.length(), from + LinkConstants.FACE_PART_CHARS);
+            JsonObject payload = new JsonObject();
+            payload.addProperty("ref", ref);
+            if (personId != null) {
+                payload.addProperty("personId", personId);
+            }
+            payload.addProperty("data", data.substring(from, to));
+            payload.addProperty("end", to == data.length());
+            if (!send("face.picture", payload)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Answers people.enrol. photo and message may be null. */
@@ -263,6 +286,8 @@ public final class DeviceLinkClient implements VideoSender.Link {
         listener.onController(ControllerInfo.none());
         listener.onVideoStop();
         listener.onPhoneAccount(null); // the server sends it again after reconnecting
+        isServerRecognising = false;
+        listener.onServerRecognition(false);
         listener.onStateChange(LinkListener.State.CLOSED, detail);
         // Revoked means the admin removed the device on purpose, retrying would only add noise.
         if (code == LinkConstants.CLOSE_REVOKED) {
@@ -314,6 +339,9 @@ public final class DeviceLinkClient implements VideoSender.Link {
                 break;
             case "people.sync":
                 receivePeople(frame.payload);
+                break;
+            case "face.seen":
+                receiveFaces(frame.payload);
                 break;
             case "video.start":
                 listener.onVideoStart(parseFrameRate(frame.payload));
@@ -371,7 +399,7 @@ public final class DeviceLinkClient implements VideoSender.Link {
         try {
             listener.onEnrolmentRequest(new EnrolmentRequest(payload.get("personId").getAsString(),
                     payload.get("name").getAsString(), payload.get("role").getAsString(),
-                    payload.get("requestedBy").getAsString()));
+                    payload.get("requestedBy").getAsString(), isServerRecognising));
         } catch (IllegalStateException | NullPointerException error) {
             listener.onCommandError("enrolment", "Unreadable enrolment request");
         }
@@ -387,15 +415,45 @@ public final class DeviceLinkClient implements VideoSender.Link {
                 people.add(new Person(fields.get("personId").getAsString(), fields.get("name").getAsString(),
                         fields.get("role").getAsString(), Instant.parse(fields.get("expiresAt").getAsString()).toEpochMilli()));
             }
+            JsonElement recognises = payload.get("recognises");
+            isServerRecognising = recognises != null && recognises.getAsBoolean();
+            listener.onServerRecognition(isServerRecognising);
             listener.onPeople(people);
         } catch (ClassCastException | IllegalStateException | NullPointerException | DateTimeParseException error) {
             listener.onCommandError("people", "Unreadable list of people");
         }
     }
 
+    /** An unreadable answer counts as a failed look, the robot then recognises by itself. */
+    private void receiveFaces(JsonObject payload) {
+        int ref = -1;
+        try {
+            ref = payload.get("ref").getAsInt();
+            List<FaceObservation> faces = new ArrayList<>();
+            for (JsonElement entry : payload.getAsJsonArray("faces")) {
+                faces.add(parseFace(entry.getAsJsonObject()));
+            }
+            JsonElement failed = payload.get("failed");
+            listener.onFacesSeen(ref, failed != null && failed.getAsBoolean(), faces);
+        } catch (ClassCastException | IllegalStateException | NullPointerException | NumberFormatException
+                | IndexOutOfBoundsException error) {
+            listener.onFacesSeen(ref, true, new ArrayList<>());
+            listener.onCommandError("recognition", "Unreadable answer from the server");
+        }
+    }
+
+    private static FaceObservation parseFace(JsonObject face) {
+        JsonArray box = face.getAsJsonArray("box");
+        JsonElement personId = face.get("personId");
+        Sighting sighting = new Sighting(personId != null ? personId.getAsString() : "", face.get("similarity").getAsDouble());
+        return new FaceObservation(new FaceBox(box.get(0).getAsFloat(), box.get(1).getAsFloat(),
+                box.get(2).getAsFloat(), box.get(3).getAsFloat()), sighting);
+    }
+
     private static JsonObject screenSpec() {
         JsonObject screen = new JsonObject();
         screen.addProperty("maxImageBytes", LinkConstants.SCREEN_IMAGE_MAX_BYTES);
+        screen.addProperty("maxAnimationBytes", LinkConstants.SCREEN_ANIMATION_MAX_BYTES);
         return screen;
     }
 

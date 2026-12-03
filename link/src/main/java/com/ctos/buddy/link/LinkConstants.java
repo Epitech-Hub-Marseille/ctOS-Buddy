@@ -24,6 +24,8 @@ public final class LinkConstants {
 
     /** Largest JPEG accepted for the screen, announced in the capability report. */
     public static final int SCREEN_IMAGE_MAX_BYTES = 256 * 1024;
+    /** Largest animated GIF accepted for the screen, announced there too. */
+    public static final int SCREEN_ANIMATION_MAX_BYTES = 2 * 1024 * 1024;
 
     /** Sound both ways: 16 bit little endian PCM, mono. */
     public static final int AUDIO_SAMPLE_RATE = 16_000;
@@ -52,4 +54,7 @@ public final class LinkConstants {
 
     private LinkConstants() {
     }
+
+    /** Largest base64 part of a picture sent for recognition. */
+    public static final int FACE_PART_CHARS = 40_000;
 }

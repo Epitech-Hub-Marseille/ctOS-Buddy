@@ -97,7 +97,7 @@ Use https in production: it is assumed when no scheme is typed. Plain `http://` 
 | `hang_up` | live | Declines or ends a phone call |
 | `stop` | live | Stops wheels, head, speech, sounds, following, a phone call and a return to base |
 
-The console can also put a picture in the window of the override screen, and shows the charging state and network readings (`docs/decisions/0007-screen-pictures-and-status.md`).
+The console can also put a picture or an animated GIF in the window of the override screen, and shows the charging state and network readings (`docs/decisions/0007-screen-pictures-and-status.md`).
 
 Parking uses the BuddyOS docking routine and needs the official station (`docs/decisions/0006-return-to-base.md`). Until the robot is parked the camera is off and only `stop` is accepted. Automatic return is on for new installs, below 20 % battery.
 
@@ -107,7 +107,7 @@ While the camera is watched the robot also sends the sound of its microphone, an
 
 The robot plays short tones for buttons and modes, and spoken announcements the server sends when somebody takes control, watches or asks for an enrolment (`docs/decisions/0012-sounds.md`). Its lights are red while somebody is in control and green while it charges.
 
-The console's ctZNOS tab enrols people who press Accept on the robot screen, so that the robot can recognise them (`docs/decisions/0009-recognising-people.md`). An enrolled person can be followed for up to 3 minutes while the operator watches (`docs/decisions/0011-following.md`). Given a SIP account in the console, the robot registers an extension and answers calls after a warning (`docs/decisions/0010-telephone.md`).
+The console's ctZNOS tab enrols people who press Accept on the robot screen, so that the robot can recognise them (`docs/decisions/0009-recognising-people.md`). A server with the `vision` service recognises for it, much faster, and the robot falls back to itself without it (`docs/decisions/0013-central-recognition.md`). An enrolled person can be followed for up to 3 minutes while the operator watches (`docs/decisions/0011-following.md`). Given a SIP account in the console, the robot registers an extension and answers calls after a warning (`docs/decisions/0010-telephone.md`).
 
 The neck pad and the zoom buttons live in the console (`ctOS`, device page). The other orders get their forms from the capability report. See `docs/decisions/0005-controls.md`, and `docs/sdk-capabilities.md` for what the robot offers beyond this.
 
@@ -123,8 +123,8 @@ Checked against the dex files in `BuddyOS_1.5.0` (BuddyCore, the service APKs an
 
 Still open:
 
-- The multi-picture enrolment, naming in the recognition view and phone calls have not been tried on the robot (decisions 0009 and 0010).
-- Following a person has not been tried on the robot. Check the list in decision 0011 first, and keep it away from stairs.
+- Phone calls have not been tried on the robot (decision 0010). Recognition by the server named enrolled people there, but it has not been measured (decisions 0009 and 0013).
+- Following has been started on the robot, but how it drives has not been checked. It does not stop for obstacles. Check the list in decision 0011 first, and keep it away from stairs.
 - Announcements and sound effects have not been heard on the robot (decision 0012).
 - A return to base has reached charging, but none has yet been seen to end in "parked" (decision 0006).
 - The direction of the head angles and live head speeds (`docs/decisions/0005-controls.md`). Try small movements first.
