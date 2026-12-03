@@ -1,5 +1,6 @@
 package com.ctos.buddy.link;
 
+import com.ctos.buddy.link.sound.SoundMode;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -25,6 +26,13 @@ public final class ActionDefinitions {
     public static final String STOP = "stop";
     public static final String RETURN_TO_BASE = "return_to_base";
     public static final String SET_AUTOPARK = "set_autopark";
+    public static final String HANG_UP = "hang_up";
+    public static final String IDENTIFY_PEOPLE = "identify_people";
+    public static final String RECOGNITION_VIEW = "recognition_view";
+    public static final String FOLLOW_PERSON = "follow_person";
+    public static final String FOLLOW = "follow";
+    public static final String KEEP = "keep";
+    public static final String SET_SOUNDS = "set_sounds";
     public static final String ON = "on";
     public static final String OFF = "off";
 
@@ -70,9 +78,28 @@ public final class ActionDefinitions {
                 param("percent", "number", true, "Percent, 100 is normal", 0.0, (double) MAX_VOLUME_PERCENT)));
         actions.add(action(ZOOM, "Camera zoom", "Digital zoom on the centre of the camera picture", "direct",
                 param("level", "number", true, "Magnification", CameraZoom.MIN_LEVEL, CameraZoom.MAX_LEVEL)));
-        actions.add(action(STOP, "Stop", "Stop the wheels, the head, speech and a return to base", "direct"));
+        actions.add(action(STOP, "Stop", "Stop the wheels, the head, speech, a phone call and a return to base", "direct"));
         addParkingActions(actions);
+        actions.add(action(IDENTIFY_PEOPLE, "Identify people", "Look through the camera and name the enrolled people it sees", "order"));
+        actions.add(action(RECOGNITION_VIEW, "Recognition view",
+                "Live camera on the robot and in the console with enrolled people named", "direct",
+                enumParam("mode", "Recognition view", ON, OFF)));
+        addFollowActions(actions);
+        actions.add(action(SET_SOUNDS, "Robot sounds", "Announcements and effects the robot plays on its own", "order",
+                enumParam("mode", "What may be heard",
+                        SoundMode.ALL.word, SoundMode.EFFECTS.word, SoundMode.OFF.word)));
+        actions.add(action(HANG_UP, "Hang up", "Decline or end the phone call", "direct"));
         return actions;
+    }
+
+    private static void addFollowActions(JsonArray actions) {
+        actions.add(action(FOLLOW_PERSON, "Follow a person",
+                "Follow an enrolled person while the operator supervises, needs the camera watched", "order",
+                param("personId", "string", true, "Id of the person in ctZNOS", null, null),
+                param("session", "string", true, "Chosen by the console to supervise this run", null, null)));
+        actions.add(action(FOLLOW, "Following", "Keep following or stop, keep has to be sent twice a second", "direct",
+                enumParam("mode", "Following", KEEP, OFF),
+                param("session", "string", true, "Of the run that was started", null, null)));
     }
 
     private static void addParkingActions(JsonArray actions) {

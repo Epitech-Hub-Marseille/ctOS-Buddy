@@ -4,6 +4,9 @@ import com.ctos.buddy.link.ControlActivityLog;
 import android.graphics.Bitmap;
 import com.ctos.buddy.link.ControllerInfo;
 import com.ctos.buddy.link.ScreenContent;
+import com.ctos.buddy.link.people.EnrolmentProgress;
+import com.ctos.buddy.link.people.EnrolmentRequest;
+import com.ctos.buddy.link.phone.PhoneStatus;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -18,6 +21,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 final class LinkStatusStore {
     interface Listener {
         void onStatus(LinkStatus status);
+
+        /** A new picture of the recognition view. Everything else is unchanged. */
+        void onRecognitionPicture(RecognitionFrame frame);
     }
 
     private static final LinkStatusStore INSTANCE = new LinkStatusStore();
@@ -36,6 +42,13 @@ final class LinkStatusStore {
     private String controlSince = "";
     private boolean cameraActive;
     private boolean microphoneActive;
+    private boolean callMicrophoneActive;
+    private boolean facesActive;
+    private PhoneStatus phone = PhoneStatus.off();
+    private EnrolmentRequest enrolment;
+    private EnrolmentProgress progress;
+    private FacePreview facePreview;
+    private RecognitionFrame recognition;
     private boolean robotReady;
     private boolean isPairingAllowed;
     private String offerUrl = "";
@@ -51,9 +64,10 @@ final class LinkStatusStore {
 
     synchronized LinkStatus current() {
         return new LinkStatus(phase, detail, serverUrl, deviceName, deviceId, fingerprint, batteryPercent,
-                controller, controlSince, cameraActive, robotReady, activity.lines(), isPairingAllowed, offerUrl,
+                controller, controlSince, cameraActive || facesActive, robotReady, activity.lines(), isPairingAllowed, offerUrl,
                 offerFingerprint, canChangeServer, isParking, isCharging, screenContent.picture(),
-                screenContent.isPictureSelected(), microphoneActive);
+                screenContent.isPictureSelected(), microphoneActive || callMicrophoneActive, phone, enrolment, progress, facePreview,
+                recognition);
     }
 
     void addListener(Listener listener) {
@@ -114,6 +128,12 @@ final class LinkStatusStore {
             detail = serverUrl = deviceName = deviceId = fingerprint = "";
             offerUrl = offerFingerprint = controlSince = "";
             isPairingAllowed = canChangeServer = cameraActive = microphoneActive = false;
+            callMicrophoneActive = facesActive = false;
+            phone = PhoneStatus.off();
+            enrolment = null;
+            progress = null;
+            facePreview = null;
+            recognition = null;
             controller = ControllerInfo.none();
             activity.onController(controller);
             screenContent.onController(controller);
@@ -153,6 +173,70 @@ final class LinkStatusStore {
     void setMicrophoneActive(boolean active) {
         synchronized (this) {
             microphoneActive = active;
+        }
+        publish();
+    }
+
+    void setCallMicrophoneActive(boolean active) {
+        synchronized (this) {
+            callMicrophoneActive = active;
+        }
+        publish();
+    }
+
+    /** True while face recognition looks through the camera. */
+    void setFacesActive(boolean active) {
+        synchronized (this) {
+            facesActive = active;
+        }
+        publish();
+    }
+
+    void setPhone(PhoneStatus newPhone) {
+        synchronized (this) {
+            phone = newPhone;
+        }
+        publish();
+    }
+
+    void setEnrolment(EnrolmentRequest question) {
+        synchronized (this) {
+            enrolment = question;
+        }
+        publish();
+    }
+
+    void setFacePreview(FacePreview preview) {
+        synchronized (this) {
+            facePreview = preview;
+        }
+        publish();
+    }
+
+    /** Null takes the recognition view off the screen. */
+    void setRecognition(RecognitionFrame frame) {
+        synchronized (this) {
+            recognition = frame;
+        }
+        publish();
+    }
+
+    /**
+     * The next picture of a view already on the screen. Apart from the other changes, because
+     * drawing the whole screen again for each of many pictures a second would slow the view down.
+     */
+    void setRecognitionPicture(RecognitionFrame frame) {
+        synchronized (this) {
+            recognition = frame;
+        }
+        for (Listener listener : listeners) {
+            listener.onRecognitionPicture(frame);
+        }
+    }
+
+    void setEnrolmentProgress(EnrolmentProgress newProgress) {
+        synchronized (this) {
+            progress = newProgress;
         }
         publish();
     }

@@ -7,6 +7,11 @@ public interface CommandHandler {
     interface Completion {
         void succeed();
 
+        /** @param message what the order found out, shown to the operator */
+        default void succeed(String message) {
+            succeed();
+        }
+
         void fail(String message);
     }
 

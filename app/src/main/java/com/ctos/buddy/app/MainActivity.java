@@ -18,6 +18,9 @@ import android.widget.TextView;
 import com.bfr.buddysdk.BuddyActivity;
 import com.ctos.buddy.link.RobotAttachment;
 import com.ctos.buddy.link.ServerAddress;
+import com.ctos.buddy.link.people.EnrolmentProgress;
+import com.ctos.buddy.link.phone.PhoneStatus;
+import com.ctos.buddy.link.sound.Effect;
 import com.ctos.buddy.R;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,19 +58,46 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
 
         setUpPairingControls();
         setUpWindowTabs();
-        askForCapturePermissions();
+        setUpCallAndConsentButtons();
+        askForPermissions();
         startForegroundService(new Intent(this, LinkService.class));
     }
 
     private void setUpWindowTabs() {
-        findViewById(R.id.tab_log).setOnClickListener(view -> LinkStatusStore.get().selectPicture(false));
-        findViewById(R.id.tab_picture).setOnClickListener(view -> LinkStatusStore.get().selectPicture(true));
+        onPress(R.id.tab_log, Effect.CLICK, () -> LinkStatusStore.get().selectPicture(false));
+        onPress(R.id.tab_picture, Effect.CLICK, () -> LinkStatusStore.get().selectPicture(true));
     }
 
-    /** For the video and its sound. scripts/deploy.sh grants these, the dialog covers other installs. */
-    private void askForCapturePermissions() {
+    private void setUpCallAndConsentButtons() {
+        onPress(R.id.button_hang_up, Effect.DENY, () -> startService(LinkService.hangUp(this)));
+        onPress(R.id.button_accept, Effect.CONFIRM, () -> answerEnrolment(true));
+        onPress(R.id.button_decline, Effect.DENY, () -> answerEnrolment(false));
+        onPress(R.id.button_close, Effect.CLICK, () -> startService(LinkService.dismissEnrolment(this)));
+        onPress(R.id.button_recognise, Effect.CLICK, () -> startService(LinkService.recognition(this, true)));
+        onPress(R.id.button_recognition_close, Effect.CLICK, () -> startService(LinkService.recognition(this, false)));
+    }
+
+    private void onPress(int viewId, Effect effect, Runnable action) {
+        findViewById(viewId).setOnClickListener(view -> {
+            RobotSounds.get(this).play(effect);
+            action.run();
+        });
+    }
+
+    private void answerEnrolment(boolean isAccepted) {
+        if (lastStatus != null && lastStatus.enrolment != null) {
+            startService(LinkService.answerEnrolment(this, lastStatus.enrolment.personId, isAccepted));
+        }
+    }
+
+    /**
+     * Camera and microphone for video, sound and calls. Storage to delete the copy the vision service
+     * keeps of removed faces. scripts/deploy.sh grants these, the dialog covers other installs.
+     */
+    private void askForPermissions() {
         List<String> missing = new ArrayList<>();
-        for (String permission : new String[] {Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}) {
+        for (String permission : new String[] {Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE}) {
             if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
                 missing.add(permission);
             }
@@ -108,9 +138,10 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
                 renderConnectButton();
             }
         });
-        findViewById(R.id.button_connect).setOnClickListener(view -> startService(LinkService.pair(this, lastStatus.offerUrl)));
+        onPress(R.id.button_connect, Effect.CONFIRM, () -> startService(LinkService.pair(this, lastStatus.offerUrl)));
         // A long press, so that brushing the screen does not detach the robot from its server.
         findViewById(R.id.button_change_server).setOnLongClickListener(view -> {
+            RobotSounds.get(this).play(Effect.DENY);
             startService(LinkService.forget(this));
             return true;
         });
@@ -157,6 +188,14 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         });
     }
 
+    @Override
+    public void onRecognitionPicture(RecognitionFrame frame) {
+        runOnUiThread(() -> {
+            ((RecognitionView) findViewById(R.id.view_recognition)).show(frame);
+            renderRecognitionTexts(frame);
+        });
+    }
+
     private void render(LinkStatus status) {
         lastStatus = status;
         boolean isOnline = status.phase == LinkStatus.Phase.ONLINE;
@@ -175,7 +214,79 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         } else {
             renderConnection(status);
         }
+        renderRecognition(status.recognition);
+        renderConsent(status);
+        renderCall(status.phone);
         renderRecording(status.cameraActive, status.microphoneActive);
+    }
+
+    private void renderRecognition(RecognitionFrame frame) {
+        show(R.id.screen_recognition, frame != null);
+        ((RecognitionView) findViewById(R.id.view_recognition)).show(frame);
+        if (frame != null) {
+            renderRecognitionTexts(frame);
+        }
+    }
+
+    /** Following starts and ends between two pictures, without another change of the screen. */
+    private void renderRecognitionTexts(RecognitionFrame frame) {
+        boolean isFollowing = frame.followedName != null;
+        String source;
+        if (isFollowing) {
+            source = getString(R.string.following_source, frame.followedName, frame.operator);
+        } else {
+            source = frame.operator == null ? getString(R.string.recognition_local)
+                    : getString(R.string.recognition_remote, frame.operator);
+        }
+        setText(R.id.text_recognition_source, source);
+        setText(R.id.button_recognition_close,
+                getString(isFollowing ? R.string.button_stop_following : R.string.button_close));
+    }
+
+    private void renderConsent(LinkStatus status) {
+        renderProgress(status.progress);
+        show(R.id.view_face, status.facePreview != null);
+        ((FaceGuideView) findViewById(R.id.view_face)).show(status.facePreview);
+        show(R.id.screen_consent, status.enrolment != null);
+        if (status.enrolment != null) {
+            setText(R.id.text_consent_question, getString(R.string.consent_question,
+                    status.enrolment.requestedBy, status.enrolment.name, status.enrolment.role));
+        }
+    }
+
+    /** After Accept: which step is running, what the person has to do, and how it ended. */
+    private void renderProgress(EnrolmentProgress progress) {
+        show(R.id.screen_progress, progress != null);
+        if (progress == null) {
+            return;
+        }
+        setText(R.id.text_progress_name, getString(R.string.progress_name, progress.name));
+        setText(R.id.text_progress_steps, joinLines(progress.checklist()));
+        setText(R.id.text_progress_instruction, progress.instruction);
+        TextView instruction = findViewById(R.id.text_progress_instruction);
+        instruction.setBackgroundResource(backgroundFor(progress.state));
+        show(R.id.text_progress_seconds, progress.secondsLeft > 0);
+        setText(R.id.text_progress_seconds, getString(R.string.progress_seconds, progress.secondsLeft));
+        show(R.id.button_close, progress.isOver());
+    }
+
+    private static int backgroundFor(EnrolmentProgress.State state) {
+        switch (state) {
+            case DONE:
+                return R.color.done;
+            case FAILED:
+                return R.color.band;
+            default:
+                return R.color.band_idle;
+        }
+    }
+
+    /** On top of every screen: someone in the room must see that a call comes in or is running. */
+    private void renderCall(PhoneStatus phone) {
+        show(R.id.banner_call, phone.isRinging() || phone.isInCall());
+        setText(R.id.text_call_title, getString(phone.isRinging() ? R.string.call_ringing : R.string.call_running));
+        setText(R.id.text_caller, phone.detail);
+        setText(R.id.button_hang_up, getString(phone.isRinging() ? R.string.button_decline : R.string.button_hang_up));
     }
 
     private void renderConnection(LinkStatus status) {
@@ -238,6 +349,7 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         int note = status.cameraActive ? R.string.link_watched : R.string.link_secured;
         setText(R.id.text_link_note, getString(status.isParking ? R.string.link_parking : note));
         setText(R.id.text_battery, battery(status));
+        show(R.id.button_recognise, !status.isParking);
         renderChargingColors(status.isCharging);
         ((RingView) findViewById(R.id.ring_battery)).setLevel(status.batteryPercent, status.isCharging);
     }

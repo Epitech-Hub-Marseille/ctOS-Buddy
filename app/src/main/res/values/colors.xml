@@ -18,6 +18,9 @@
     <color name="ring_track">#22FFFFFF</color>
     <color name="terminal">#050608</color>
     <color name="recording">#FF2D2D</color>
+    <color name="znos_yellow">#F2CC2F</color>
+    <color name="label">#CC050608</color>
+    <color name="done">#1B7F4B</color>
     <color name="charging">#3DDC84</color>
     <color name="tab_idle">#B4B8BF</color>
 </resources>

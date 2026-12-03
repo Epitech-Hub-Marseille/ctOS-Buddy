@@ -51,6 +51,25 @@
     <string name="terminal_tab">override.log   ×</string>
     <string name="picture_tab">image.jpg   ×</string>
     <string name="picture_description">Picture sent by the operator</string>
+    <string name="call_ringing">INCOMING CALL, ANSWERING BY ITSELF</string>
+    <string name="call_running">ON A CALL, THE CALLER HEARS THIS ROOM</string>
+    <string name="button_hang_up">Hang up</string>
+    <string name="button_decline">Decline</string>
+    <string name="button_accept">Accept</string>
+    <string name="progress_name">Enrolment of %1$s</string>
+    <string name="progress_seconds">%1$d s left</string>
+    <string name="button_close">Close</string>
+    <string name="button_recognition">Recognition view</string>
+    <string name="recognition_local">Started on this robot</string>
+    <string name="recognition_remote">Started by %1$s from the console</string>
+    <string name="following_source">Following %1$s for %2$s. Touch my head to stop</string>
+    <string name="following_box">FOLLOWING</string>
+    <string name="button_stop_following">Stop following</string>
+    <string name="ctznos">ctZNOS</string>
+    <string name="consent_title">Enrolment, step 1 of 4: your consent</string>
+    <string name="consent_question">%1$s asks to enrol %2$s (%3$s)</string>
+    <string name="consent_text">If you accept, the camera picture appears here and several pictures of your face are taken, from the front and slightly from the sides.\n\n• This robot keeps face signatures to recognise you, to show your name and role beside your face on its screen and to operators, to tell them that it sees you, and to follow you when an operator asks it to.\n• The ctOS server keeps your name, role and a photo, which operators and administrators can see.\n• Everything is deleted after 12 months, or sooner if you ask an administrator.\n• Other apps on this robot that use its camera can read the robot\'s face database.\n\nYou do not have to accept.</string>
+
     <string name="recording">REC</string>
     <string name="recording_with_sound">REC + MIC</string>
     <string name="recording_sound">MIC</string>

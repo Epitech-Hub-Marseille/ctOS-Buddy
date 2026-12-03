@@ -9,31 +9,51 @@ import com.ctos.buddy.R;
 import com.ctos.buddy.link.ActionDefinitions;
 import com.ctos.buddy.link.AutoPark;
 import com.ctos.buddy.link.CameraZoom;
+import com.ctos.buddy.link.CommandHandler;
 import com.ctos.buddy.link.ControllerInfo;
+import com.ctos.buddy.link.LedRequest;
+import com.ctos.buddy.link.StatusLight;
 import com.ctos.buddy.link.DeviceLinkClient;
 import com.ctos.buddy.link.DriveSafety;
 import com.ctos.buddy.link.Enrollment;
+import com.ctos.buddy.link.Holds;
 import com.ctos.buddy.link.LinkKeys;
 import com.ctos.buddy.link.LinkListener;
 import com.ctos.buddy.link.MotionWatchdog;
+import com.ctos.buddy.link.PeopleAndPhoneCommands;
 import com.ctos.buddy.link.RobotActions;
 import com.ctos.buddy.link.RobotCommandHandler;
+import com.ctos.buddy.link.people.EnrolmentProgress;
+import com.ctos.buddy.link.people.EnrolmentRequest;
+import com.ctos.buddy.link.people.Enrolments;
+import com.ctos.buddy.link.people.Person;
+import com.ctos.buddy.link.phone.PhoneAccount;
+import com.ctos.buddy.link.phone.PhoneStatus;
+import com.ctos.buddy.link.sound.Effect;
+import com.ctos.buddy.link.sound.SoundMode;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.security.PublicKey;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * One connection to one server: enrollment, the encrypted link, telemetry, the drive dead-man timer
- * and the camera stream. Closed and replaced when the robot is paired with a server or forgets it.
+ * One connection to one server: enrollment, the encrypted link, telemetry, the drive dead-man timer,
+ * the camera stream, the telephone, face recognition and following. Closed and replaced when the robot is paired with a server or forgets it.
  */
 final class LinkSession {
     private static final String TAG = "LinkSession";
     private static final long TELEMETRY_INTERVAL_MS = 1_000;
+    /** Control and watching are dropped and taken again all the time while one operator works. */
+    private static final long CONTROL_QUIET_MS = 2 * 60_000;
+    private static final long WATCHED_QUIET_MS = 60_000;
+    /** The result of an enrolment is reported again while it stays on the screen. */
+    private static final long ENROLMENT_END_QUIET_MS = 5_000;
     private static final long PARKING_TICK_MS = 1_000;
+    private static final long FEATURE_CHECK_MS = 1_000;
     /** The window is about 700 pixels wide, anything much larger is a mistake or an attack on memory. */
     private static final int MAX_PICTURE_SIDE = 2_048;
     private static final long ENROLLMENT_POLL_MS = 3_000;
@@ -46,31 +66,90 @@ final class LinkSession {
     private final CameraZoom zoom = new CameraZoom();
     private final NetworkReadings network;
     private final AutoPark autoPark;
-    private final ScheduledExecutorService timers = Executors.newScheduledThreadPool(2);
+    private final ScheduledExecutorService timers = Executors.newScheduledThreadPool(3);
     private final Thread setupThread = new Thread(this::setUp, "link-setup");
-    private DeviceLinkClient client;
-    private CameraStreamer camera;
-    private MicrophoneStreamer microphone;
+    private volatile DeviceLinkClient client;
+    private volatile CameraStreamer camera;
+    private volatile MicrophoneStreamer microphone;
     private final Speaker speaker = new Speaker();
+    private final RobotSounds sounds;
+    private final PhoneFeature phone = new PhoneFeature(speaker, () -> microphone);
+    private final PeopleFeature people;
     private MotionWatchdog watchdog;
+    private final StatusLight light = new StatusLight();
     private volatile boolean isClosed;
 
     LinkSession(Context context) {
         this.context = context;
+        sounds = RobotSounds.get(context);
         network = new NetworkReadings(context);
         // A thread per answer: a docking run reports a handful of times, and BuddyOS must not be kept waiting.
         autoPark = new AutoPark(RobotHost::current, new ParkSettings(context), new ParkingEvents(),
                 answer -> new Thread(answer, "docking-answer").start());
+        people = new PeopleFeature(context, () -> camera, wheelSafety, new EnrolmentAnswers());
     }
 
     void start() {
+        RobotHost.setBeforeDetach(this::stopMovingBeforeThePause);
+        sounds.setSpeakerTaken(phone::isBusy);
         setupThread.start();
+        // From the start, so that faces are forgotten even when there is no server to connect to.
+        timers.scheduleWithFixedDelay(this::checkPeopleAndPhone, FEATURE_CHECK_MS, FEATURE_CHECK_MS, TimeUnit.MILLISECONDS);
+    }
+
+    void acceptEnrolment(String personId) {
+        people.accept(personId);
+    }
+
+    void declineEnrolment(String personId) {
+        people.decline(personId);
+    }
+
+    void dismissEnrolmentResult() {
+        people.dismissResult();
+    }
+
+    void hangUp() {
+        phone.hangUp();
+    }
+
+    void startRecognitionOnRobot() {
+        String refusal = people.startRecognition(null);
+        if (refusal != null) {
+            Log.i(TAG, "recognition view refused: " + refusal);
+        }
+    }
+
+    void stopRecognitionOnRobot() {
+        people.stopRecognition("Closed on the robot");
+    }
+
+    /** Once the activity paused the SDK is gone, and neither following nor the dead-man timer could stop the wheels. */
+    private void stopMovingBeforeThePause() {
+        people.stopFollowing("The app left the screen");
+        wheelSafety.forceStopOnNextCheck();
+        RobotActions robot = RobotHost.current();
+        if (robot != null && wheelSafety.shouldStop(System.currentTimeMillis())) {
+            robot.stopWheels();
+        }
+    }
+
+    private void checkPeopleAndPhone() {
+        try {
+            people.check();
+            phone.check();
+        } catch (RuntimeException error) {
+            // As in checkParking: an exception would silently end the schedule.
+            Log.e(TAG, "people and phone check failed", error);
+        }
     }
 
     synchronized void close() {
         isClosed = true;
         setupThread.interrupt();
         autoPark.cancel(System.currentTimeMillis());
+        phone.configure(null);
+        people.close();
         if (camera != null) {
             camera.stop();
             microphone.stop();
@@ -161,7 +240,10 @@ final class LinkSession {
         PublicKey serverKey = LinkKeys.decodePublicKey(config.serverPublicKey);
         client = new DeviceLinkClient(
                 Enrollment.deviceSocketUrl(config.serverUrl), deviceId, identity.privateKey, serverKey,
-                new RobotCommandHandler(wheelSafety, headSafety, zoom, autoPark, RobotHost::current), new Events());
+                new PeopleAndPhoneCommands(
+                        new RobotCommandHandler(wheelSafety, headSafety, zoom, autoPark, RobotHost::current),
+                        autoPark, new Features()),
+                new Events());
         camera = new CameraStreamer(context, client, zoom);
         microphone = new MicrophoneStreamer(client);
         client.start();
@@ -173,7 +255,8 @@ final class LinkSession {
 
     private void checkParking() {
         try {
-            boolean isInUse = status.current().controller.active || camera.isRequested();
+            boolean isInUse = status.current().controller.active || camera.isRequested() || phone.isBusy()
+                    || people.isEnrolling() || people.isRecognising();
             autoPark.tick(System.currentTimeMillis(), isInUse);
         } catch (RuntimeException error) {
             // An exception would silently end the schedule, and with it the parking time limit.
@@ -196,12 +279,41 @@ final class LinkSession {
             robot.addReadings(metrics);
         }
         metrics.addProperty("cameraZoom", zoom.level());
+        metrics.addProperty("sounds", sounds.mode().word);
         autoPark.addReadings(metrics);
+        addPhoneReadings(metrics);
+        people.addReadings(metrics);
         network.addTo(metrics);
         int percent = Math.max(0, Math.min(100, battery));
         boolean isCharging = robot != null && robot.isCharging();
         report(() -> status.setBattery(percent, isCharging));
+        showStatusLight(status.current().controller.active);
         client.sendTelemetry(percent, metrics);
+    }
+
+    private void showStatusLight(boolean isControlled) {
+        RobotActions robot = RobotHost.current();
+        if (robot == null) {
+            light.forget();
+            return;
+        }
+        StatusLight.Colour colour = light.change(isControlled, robot.isCharging());
+        if (colour == null) {
+            return;
+        }
+        if (colour == StatusLight.Colour.NEUTRAL) {
+            robot.setMood("neutral", new LightAnswer());
+        } else {
+            robot.setLeds(LedRequest.steady(colour == StatusLight.Colour.RED ? "red" : "green"), new LightAnswer());
+        }
+    }
+
+    private void addPhoneReadings(JsonObject metrics) {
+        PhoneStatus current = phone.status();
+        metrics.addProperty("phone", current.word());
+        if (!current.detail.isEmpty()) {
+            metrics.addProperty("phoneDetail", current.detail);
+        }
     }
 
     private int tabletBatteryPercent() {
@@ -212,6 +324,7 @@ final class LinkSession {
     /** The server asks for these only while someone watches, the REC dot follows camera and microphone. */
     private synchronized void startCapture(int framesPerSecond) {
         if (!isClosed) {
+            sounds.play(Effect.ENGAGE, "watched", WATCHED_QUIET_MS);
             camera.start(framesPerSecond);
             microphone.start();
         }
@@ -220,6 +333,7 @@ final class LinkSession {
     private synchronized void stopCapture() {
         camera.stop();
         microphone.stop();
+        people.onVideoStopped();
         zoom.reset(); // the next watcher starts with the whole picture
     }
 
@@ -234,14 +348,111 @@ final class LinkSession {
         return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
     }
 
+    private boolean isSpeakerFree() {
+        return !status.current().isParking && !phone.isBusy();
+    }
+
+    /** The ring tone and the caller are not the operator's to silence. */
+    private void silenceOperator() {
+        if (!phone.isBusy()) {
+            speaker.stop();
+        }
+    }
+
+    private final class Features implements PeopleAndPhoneCommands.Features {
+        @Override
+        public void hangUp() {
+            phone.hangUp();
+        }
+
+        @Override
+        public void identifyPeople(CommandHandler.Completion completion) {
+            people.identify(completion);
+        }
+
+        @Override
+        public void startRecognition(CommandHandler.Completion completion) {
+            String refusal = people.startRecognition(status.current().controller.userName);
+            if (refusal != null) {
+                completion.fail(refusal);
+            } else {
+                completion.succeed();
+            }
+        }
+
+        @Override
+        public void stopRecognition(String reason) {
+            people.stopRecognition(reason);
+        }
+
+        @Override
+        public String startFollowing(String personId, String session) {
+            return people.startFollowing(personId, session, status.current().controller.userName);
+        }
+
+        @Override
+        public void keepFollowing(String session) {
+            people.keepFollowing(session);
+        }
+
+        @Override
+        public void stopFollowing(String reason) {
+            people.stopFollowing(reason);
+        }
+
+        @Override
+        public void setSounds(SoundMode mode) {
+            sounds.setMode(mode);
+        }
+
+        @Override
+        public void silence() {
+            sounds.silence();
+        }
+    }
+
+    private final class EnrolmentAnswers implements Enrolments.Listener {
+        @Override
+        public void onQuestion(EnrolmentRequest question) {
+            if (question != null) {
+                sounds.play(Effect.ALERT);
+            }
+            status.setEnrolment(question);
+        }
+
+        @Override
+        public void onProgress(EnrolmentProgress progress) {
+            if (progress != null && progress.isOver()) {
+                Effect outcome = progress.state == EnrolmentProgress.State.DONE ? Effect.CONFIRM : Effect.DENY;
+                sounds.play(outcome, "enrolment ended", ENROLMENT_END_QUIET_MS);
+            }
+            status.setEnrolmentProgress(progress);
+        }
+
+        @Override
+        public void onAnswer(String personId, String outcome, String photo, String message) {
+            DeviceLinkClient link = client;
+            if (link != null) {
+                link.sendEnrolment(personId, outcome, photo, message);
+            }
+            // Also in the system log: the activity log on screen only exists while someone is in control.
+            Log.i(TAG, "enrolment " + outcome + (message != null ? ": " + message : ""));
+            status.addEvent("Enrolment " + outcome + (message != null ? ": " + message : ""));
+        }
+    }
+
     private final class ParkingEvents implements AutoPark.Listener {
         @Override
         public void onParkingStarted() {
             Log.i(TAG, "returning to base");
+            sounds.play(Effect.ENGAGE);
+            people.stopFollowing("Returning to base");
+            people.stopRecognition("Returning to base");
             if (camera != null) {
-                camera.setSuspended(true); // docking looks for the station with this camera
-                microphone.setSuspended(true);
+                camera.hold(Holds.Reason.PARKING, true); // docking looks for the station with this camera
+                microphone.hold(Holds.Reason.PARKING, true);
             }
+            phone.hangUp();
             speaker.stop();
             report(() -> {
                 status.setParking(true);
@@ -253,9 +464,10 @@ final class LinkSession {
         @Override
         public void onParkingEnded(String outcome) {
             Log.i(TAG, outcome);
+            sounds.play(Effect.DISENGAGE);
             if (camera != null) {
-                camera.setSuspended(false);
-                microphone.setSuspended(false);
+                camera.hold(Holds.Reason.PARKING, false);
+                microphone.hold(Holds.Reason.PARKING, false);
             }
             report(() -> {
                 status.setParking(false);
@@ -270,6 +482,10 @@ final class LinkSession {
     private final class Events implements LinkListener {
         @Override
         public void onStateChange(State state, String detail) {
+            if (state == State.CLOSED) {
+                people.cancelQuestion(); // the server could not be told the answer
+                people.onVideoStopped(); // and the watchers are gone with the link
+            }
             report(() -> {
                 switch (state) {
                     case CONNECTING:
@@ -286,9 +502,15 @@ final class LinkSession {
 
         @Override
         public void onController(ControllerInfo controller) {
+            if (controller.active) {
+                sounds.play(Effect.ENGAGE, "controlled", CONTROL_QUIET_MS);
+            }
             report(() -> status.setController(controller));
+            // At once, so that it cannot overtake a light the new controller orders next.
+            showStatusLight(controller.active);
+            people.onController(controller);
             if (!controller.active) {
-                speaker.stop();
+                silenceOperator();
                 wheelSafety.forceStopOnNextCheck();
                 headSafety.forceStopOnNextCheck();
             }
@@ -310,22 +532,47 @@ final class LinkSession {
 
         @Override
         public void onSpeech(byte[] pcm) {
-            if (!status.current().isParking && speaker.say(pcm)) {
+            if (isSpeakerFree() && speaker.say(pcm)) {
                 report(() -> status.addEvent("The operator is speaking"));
             }
         }
 
         @Override
         public void onSoundClip(byte[] pcm) {
-            if (!status.current().isParking) {
+            if (isSpeakerFree()) {
                 speaker.play(pcm);
                 report(() -> status.addEvent("Playing a sound"));
             }
         }
 
         @Override
+        public void onAnnouncement(byte[] pcm) {
+            sounds.announce(pcm);
+        }
+
+        @Override
         public void onAudioStop() {
-            speaker.stop();
+            silenceOperator();
+        }
+
+        @Override
+        public void onPhoneAccount(PhoneAccount account) {
+            report(() -> phone.configure(account));
+        }
+
+        @Override
+        public void onEnrolmentRequest(EnrolmentRequest request) {
+            report(() -> people.ask(request));
+        }
+
+        @Override
+        public void onPeople(List<Person> listed) {
+            report(() -> people.replace(listed));
+        }
+
+        @Override
+        public void onRevoked() {
+            report(people::forgetEveryone);
         }
 
         @Override
@@ -351,6 +598,18 @@ final class LinkSession {
         @Override
         public void onCommandError(String action, String message) {
             report(() -> status.commandFailed(action, message));
+        }
+    }
+
+    /** A light that cannot be set is only worth a line in the log. */
+    private static final class LightAnswer implements CommandHandler.Completion {
+        @Override
+        public void succeed() {
+        }
+
+        @Override
+        public void fail(String message) {
+            Log.w(TAG, "status light: " + message);
         }
     }
 }

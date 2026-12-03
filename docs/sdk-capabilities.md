@@ -52,7 +52,7 @@ Three LEDs: right shoulder (0), left shoulder (1), heart (2).
 | Touch: torso, both shoulders, head top, left and right | `BodyTouchSensors()`, `HeadTouchSensors()`, touched and proximity | Telemetry, touched zones |
 | Microphone array | `Microphone()`: ambient level, direction of a sound, "OK Buddy" score | Telemetry, ambient level only |
 | Battery | `Battery()`: level, charging | Telemetry |
-| 7 cliff sensors | `CliffSensors()` | Not used |
+| 7 cliff sensors, positions and units not documented | `CliffSensors()`, distance, alarm, error | Telemetry, and following ends when one changes |
 | 2 inertial units, head and body | `HeadIMU()`, `BodyIMU()` | Not used |
 
 The proximity sensors report nothing until `USB.enableSensorModule(true)`, which the app calls at start. The two side time-of-flight sensors cross over: `FrontRight()` looks to the robot's left. Telemetry names say where a sensor looks.
@@ -63,12 +63,14 @@ Telemetry is a sample at a fixed interval. A short touch between two samples is 
 
 | SDK (`BuddySDK.Vision`) | In ctOS |
 | --- | --- |
-| `getGrandAngleFrame` (1024x768 bitmap, wide camera) | Not used, about 11 a second at best. Video reads the camera directly, see decision 0002 |
+| `getGrandAngleFrame` (1024x768 bitmap, wide camera) | Enrolment and the recognition view. About 11 a second at best, so normal video reads the camera directly, see decision 0002 |
 | No zoom call exists | `zoom`, a crop on the sensor, 1x to 4x |
 | `startCamera`, `stopCamera` | Borrow the wide camera while someone watches |
 | `getStatus` | Not used |
-| Face and person detection, tracking, motion detection, colour detection | Not used |
-| Face enrolment and recognition (`saveFace`, `recognizeFace`, ...) | Not used |
+| `detectFace` | Enrolment, `identify_people` and the recognition view |
+| `detectPerson` | Following, decision 0011 |
+| Visual tracking, motion detection, colour detection | Not used |
+| `saveFace`, `recognizeFace`, `removeFace`, `getSavedNames` | Consenting people only, decision 0009 |
 | QR codes and ArUco markers, with pose estimation | Not used |
 | `getCVResultFrame` (picture with the detections drawn) | Not used |
 
@@ -83,7 +85,7 @@ The second camera (id 1) is the "zoom camera". The guide marks it "NOT SUPPORTED
 | Pitch, speed, voice | Not used |
 | Speech to text: Cerence tasks, Google STT, VoCon grammars, GSpeech | Not used |
 
-The app records and plays sound through the Android audio classes, not the SDK (decision 0008). The SDK has no call for raw sound.
+The app records and plays sound through the Android audio classes, not the SDK (decision 0008). The SDK has no call for raw sound. The SIP phone (decision 0010) does not use the SDK either. Announcements arrive as sound from the server and the effects are tones made by the app (decision 0012).
 
 ## Face, screen and behaviours
 
@@ -101,9 +103,7 @@ The app records and plays sound through the Android audio classes, not the SDK (
 
 Roughly in order of usefulness for remote operation:
 
-1. Cliff sensors in telemetry, and a refusal to drive towards a drop. Needs the position of each of the seven sensors, measured on the robot.
+1. A refusal to drive live towards a drop. Needs the position of each of the seven floor sensors, measured on the robot.
 2. Obstacle stop for live drive, using the distance sensors.
 3. QR or ArUco reading as an order that returns what the robot sees.
-4. Follow me and random stroll. These drive the robot on their own, outside the 500 ms dead-man rule, so they need their own stop behaviour first.
-
-Face recognition is possible in the SDK. It processes biometric data and should not be added without a decision on consent and retention.
+4. Random stroll. It drives the robot on its own, so it needs its own stop behaviour first.

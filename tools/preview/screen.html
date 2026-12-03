@@ -49,6 +49,22 @@
   .log { flex:1; display:flex; flex-direction:column; justify-content:flex-end; padding:16px; font-family:monospace; font-size:15px; white-space:pre; line-height:1.5; }
   .rec { position:absolute; top:46px; left:50%; transform:translateX(-50%); display:flex; align-items:center; background:var(--terminal);
          padding:10px; color:var(--rec); font-size:18px; font-weight:700; }
+  .consent { position:absolute; inset:0; background:url(../../app/src/main/res/drawable-nodpi/ctznos_network.png) center/cover; display:flex; align-items:center; justify-content:center; }
+  .consent > div { width:880px; background:var(--window); color:var(--ink); padding:28px; }
+  .consent h1 { font-weight:400; font-size:21px; color:var(--soft); } .consent h2 { font-size:26px; margin-top:12px; }
+  .consent p, .consent li { font-size:18px; margin-top:6px; } .consent ul { padding-left:22px; margin-top:10px; }
+  .buttons { display:flex; justify-content:flex-end; margin-top:20px; }
+  .button { margin-left:20px; min-width:200px; text-align:center; background:var(--field); color:var(--ink); padding:18px; font-size:24px; font-weight:700; }
+  .progress { position:absolute; inset:0; background:url(../../app/src/main/res/drawable-nodpi/ctznos_network.png) center/cover; display:flex; align-items:center; justify-content:center; }
+  .progress > div { display:flex; background:var(--window); color:var(--ink); padding:24px; }
+  .progress svg { margin-right:24px; background:var(--calm); } .progress .side { width:520px; }
+  .progress h1 { font-weight:400; font-size:20px; color:var(--soft); }
+  .progress pre { margin-top:12px; font:18px/1.7 monospace; }
+  .progress .now { margin-top:10px; min-height:180px; display:flex; align-items:center; justify-content:center; text-align:center; padding:16px; color:#fff; font-size:25px; font-weight:700; background:var(--calm); }
+  .progress .foot2 { height:80px; margin-top:12px; display:flex; align-items:center; justify-content:flex-end; font-size:26px; }
+  .progress .foot2 > span:first-child { flex:1; }
+  .call { position:absolute; bottom:20px; left:160px; width:960px; background:var(--band); display:flex; align-items:center; padding:16px; }
+  .call > p { flex:1; font-size:28px; } .call small { display:block; font-size:18px; font-weight:700; }
   .rec i { width:22px; height:22px; border-radius:50%; background:var(--rec); margin-right:8px; display:block; }
 </style>
 <body>
@@ -87,7 +103,7 @@
     <div class="column">${field("NAME", "Buddy Lobby")}
       <div class="pair" style="--first:2"><div>${field("DEVICE ID", "dev-4f2a9c01d7e3")}</div><div>${field("MODEL", "Buddy")}</div></div>
       ${field("SERVER", "https://ctos.example.org")}${field("ROBOT", "Ready to take commands")}
-      <div class="note">LINK ENCRYPTED. NOBODY IS CONTROLLING THIS ROBOT.</div></div>
+      <div class="note">LINK ENCRYPTED. NOBODY IS CONTROLLING THIS ROBOT.</div><span class="button" style="display:inline-block;margin-top:24px">Recognition view</span></div>
     <div class="right"><div class="battery"><span>BATTERY\n${isCharging ? "CHARGING" : "LEVEL"}</span><b>${battery}</b></div><div class="ring">${ring(percent, isCharging ? "#3DDC84" : "#fff")}${emblem(220, 'style="position:relative"')}</div></div>
   </div></div>`;
 
@@ -104,6 +120,42 @@
     <div class="terminal">${content}</div>
   </div></div>`;
   const recording = `<div class="rec"><i></i>REC + MIC</div>`;
+
+  const znos = (place) => `<img src="${brand}ctznos_wordmark.png" width="300" height="84" alt="ctZNOS" style="position:absolute;${place};left:490px">`;
+  const consent = `<div class="consent">${znos("top:60px")}<div><h1>Enrolment, step 1 of 4: your consent</h1><h2>Camille Martin asks to enrol Ada Martin (normal)</h2>
+    <p>If you accept, the camera picture appears here and several pictures of your face are taken, from the front and slightly from the sides.</p><ul>
+    <li>This robot keeps face signatures to recognise you, to show your name and role beside your face on its screen and to operators, to tell them that it sees you, and to follow you when an operator asks it to.</li>
+    <li>The ctOS server keeps your name, role and a photo, which operators and administrators can see.</li>
+    <li>Everything is deleted after 12 months, or sooner if you ask an administrator.</li>
+    <li>Other apps on this robot that use its camera can read the robot's face database.</li></ul><p>You do not have to accept.</p>
+    <div class="buttons"><span class="button">Decline</span><span class="button">Accept</span></div></div></div>`;
+  const call = (title, action) => `<div class="call"><p><small>${title}</small>Reception (6002)</p><span class="button">${action}</span></div>`;
+
+  // A drawn head stands in for the camera picture.
+  const camera = (y, color) => `<svg width="640" height="480" fill="none"><ellipse cx="320" cy="${y}" rx="52" ry="68" fill="#8b93a7"/>
+    <rect x="262" y="${y - 74}" width="116" height="148" stroke="${color}" stroke-width="4"/>
+    <ellipse cx="320" cy="221" rx="64" ry="106" stroke="#fff" stroke-width="4"/></svg>`;
+  const step = (view, marks, now, color, foot) => `<div class="progress">${znos("bottom:32px")}<div>${view}<div class="side"><h1>Enrolment of Ada Martin</h1>
+    <pre>${marks.map((mark, i) => `${mark} ${i + 1}. ${["Your consent", "Starting the camera", "Taking your pictures", "Saving your face"][i]}`).join("\n")}</pre>
+    <div class="now" style="background:${color}">${now}</div><div class="foot2">${foot}</div></div></div></div>`;
+  const finding = step(camera(60, "#FF2D2D"), ["[ OK ]", "[ OK ]", "[ >> ]", "[    ]"],
+    "Picture 2 of 6: Turn your head a little to your left. The top of your face is cut off. Step further back, or ask the operator to tilt my head up", "#2A3650", "<span>19 s left</span>") + '<div class="rec"><i></i>REC</div>';
+  const enrolled = step("", ["[ OK ]", "[ OK ]", "[ OK ]", "[ OK ]"], "Done. I can recognise you now", "#1B7F4B", '<span></span><span class="button">Close</span>');
+
+  // Drawn heads stand in for the people the camera sees.
+  const person = (x, color, name, role) => `<ellipse cx="${x + 60}" cy="330" rx="52" ry="68" fill="#8b93a7"/><rect x="${x}" y="256" width="120" height="150" stroke="${color}" stroke-width="5"/>
+    <g transform="translate(${x + 134} 256)"><rect width="190" height="${role ? 82 : 54}" fill="#050608cc"/><rect width="6" height="${role ? 82 : 54}" fill="${color}"/>
+    <text x="18" y="36" fill="#fff" font-size="30" font-weight="700">${name}</text><text x="18" y="68" fill="${color}" font-size="22" font-weight="700">${role}</text></g>`;
+  const recognising = `<div style="position:absolute;inset:0;background:#000"><svg width="1280" height="800" fill="none"><rect x="107" width="1066" height="800" fill="#2a3650"/>
+    ${person(250, "#f2cc2f", "Ada Martin", "admin")}${person(720, "#fff", "Unknown", "")}</svg>
+    <img src="${brand}ctznos_wordmark.png" width="206" height="58" alt="ctZNOS" style="position:absolute;left:16px;bottom:16px">
+    <div style="position:absolute;left:0;right:0;bottom:20px;text-align:center;color:#fff;font-size:18px"><span style="background:#050608cc;padding:8px">Started by Camille Martin from the console</span></div>
+    <span class="button" style="position:absolute;right:16px;bottom:16px">Close</span></div>${recording}`;
+
+  const following = recognising
+    .replace("</svg>", '<rect x="215" y="230" width="270" height="540" stroke="#f2cc2f" stroke-width="5" stroke-dasharray="24 12"/><text x="215" y="216" fill="#f2cc2f" font-size="28" font-weight="700">FOLLOWING</text></svg>')
+    .replace("Started by Camille Martin from the console", "Following Ada Martin for Camille Martin. Touch my head to stop")
+    .replace(">Close</span>", ">Stop following</span>");
 
   const empty = { host: "-", device: "-", key: "-" };
   const unregistered = { host: "https://ctos.example.org", device: "-",
@@ -128,5 +180,12 @@
     picture: override(log, pictureWindow),
     takeover: override(log.slice(0, 1)),
     controlled: override(log) + recording,
+    consent,
+    recognising,
+    following,
+    finding,
+    enrolled,
+    ringing: idle("77 %", 77) + call("INCOMING CALL, ANSWERING BY ITSELF", "Decline"),
+    call: idle("77 %", 77) + call("ON A CALL, THE CALLER HEARS THIS ROOM", "Hang up") + '<div class="rec"><i></i>MIC</div>',
   }[state]);
 </script>

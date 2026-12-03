@@ -2,6 +2,9 @@ package com.ctos.buddy.app;
 
 import android.graphics.Bitmap;
 import com.ctos.buddy.link.ControllerInfo;
+import com.ctos.buddy.link.people.EnrolmentProgress;
+import com.ctos.buddy.link.people.EnrolmentRequest;
+import com.ctos.buddy.link.phone.PhoneStatus;
 import java.util.Collections;
 import java.util.List;
 
@@ -40,12 +43,23 @@ final class LinkStatus {
     final Bitmap picture;
     /** True while the window of the override screen shows the picture instead of the log. */
     final boolean isPictureSelected;
+    final PhoneStatus phone;
+    /** The consent question on the screen, null when there is none. */
+    final EnrolmentRequest enrolment;
+    /** The steps of an accepted enrolment, null when there is nothing to show. */
+    final EnrolmentProgress progress;
+    /** The camera picture while a face is being taken, otherwise null. */
+    final FacePreview facePreview;
+    /** What the recognition view shows, null while it is off. */
+    final RecognitionFrame recognition;
 
     LinkStatus(Phase phase, String detail, String serverUrl, String deviceName, String deviceId, String fingerprint,
                int batteryPercent, ControllerInfo controller, String controlSince, boolean cameraActive,
                boolean robotReady, List<String> activity, boolean isPairingAllowed, String offerUrl,
                String offerFingerprint, boolean canChangeServer, boolean isParking, boolean isCharging,
-               Bitmap picture, boolean isPictureSelected, boolean microphoneActive) {
+               Bitmap picture, boolean isPictureSelected, boolean microphoneActive, PhoneStatus phone,
+               EnrolmentRequest enrolment, EnrolmentProgress progress, FacePreview facePreview,
+               RecognitionFrame recognition) {
         this.phase = phase;
         this.detail = detail;
         this.serverUrl = serverUrl;
@@ -67,5 +81,10 @@ final class LinkStatus {
         this.picture = picture;
         this.isPictureSelected = isPictureSelected;
         this.microphoneActive = microphoneActive;
+        this.phone = phone;
+        this.enrolment = enrolment;
+        this.progress = progress;
+        this.facePreview = facePreview;
+        this.recognition = recognition;
     }
 }

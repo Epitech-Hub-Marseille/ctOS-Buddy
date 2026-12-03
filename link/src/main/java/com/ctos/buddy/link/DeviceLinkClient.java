@@ -1,12 +1,21 @@
 package com.ctos.buddy.link;
 
 import com.google.gson.JsonObject;
+import com.ctos.buddy.link.people.EnrolmentRequest;
+import com.ctos.buddy.link.people.Person;
+import com.ctos.buddy.link.phone.PhoneAccount;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,6 +36,7 @@ import okio.ByteString;
 public final class DeviceLinkClient implements VideoSender.Link {
     private static final double JITTER_RATIO = 0.3;
     private static final int NORMAL_CLOSE = 1000;
+    private static final int MAX_ENROLMENT_MESSAGE_CHARS = 200;
 
     private final String url;
     private final String deviceId;
@@ -43,6 +53,7 @@ public final class DeviceLinkClient implements VideoSender.Link {
     private final Random random = new Random();
     private final ScreenImageAssembler screenImage = new ScreenImageAssembler();
     private final ClipAssembler soundClip = new ClipAssembler();
+    private final ClipAssembler announcement = new ClipAssembler();
     private final Object sendLock = new Object();
 
     private WebSocket socket;
@@ -118,6 +129,24 @@ public final class DeviceLinkClient implements VideoSender.Link {
         JsonObject payload = new JsonObject();
         payload.addProperty("data", Base64.getEncoder().encodeToString(pcm));
         return send("audio.frame", payload);
+    }
+
+    /** Answers people.enrol. photo and message may be null. */
+    public boolean sendEnrolment(String personId, String outcome, String photo, String message) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("personId", personId);
+        payload.addProperty("outcome", outcome);
+        if (photo != null) {
+            payload.addProperty("photo", photo);
+        }
+        if (message != null) {
+            payload.addProperty("message", shorten(message));
+        }
+        return send("people.enrolment", payload);
+    }
+
+    private static String shorten(String message) {
+        return message.length() > MAX_ENROLMENT_MESSAGE_CHARS ? message.substring(0, MAX_ENROLMENT_MESSAGE_CHARS) : message;
     }
 
     private boolean send(String type, JsonObject payload) {
@@ -229,13 +258,16 @@ public final class DeviceLinkClient implements VideoSender.Link {
         }
         screenImage.reset();
         soundClip.reset();
+        announcement.reset();
         listener.onAudioStop();
         listener.onController(ControllerInfo.none());
         listener.onVideoStop();
+        listener.onPhoneAccount(null); // the server sends it again after reconnecting
         listener.onStateChange(LinkListener.State.CLOSED, detail);
         // Revoked means the admin removed the device on purpose, retrying would only add noise.
         if (code == LinkConstants.CLOSE_REVOKED) {
             stopped = true;
+            listener.onRevoked();
             return;
         }
         scheduleReconnect();
@@ -267,9 +299,21 @@ public final class DeviceLinkClient implements VideoSender.Link {
             case "audio.clip":
                 receiveSoundClip(frame.payload);
                 break;
+            case "audio.announce":
+                receiveAnnouncement(frame.payload);
+                break;
             case "audio.stop":
                 soundClip.reset();
                 listener.onAudioStop();
+                break;
+            case "phone.configure":
+                receivePhoneAccount(frame.payload);
+                break;
+            case "people.enrol":
+                receiveEnrolmentRequest(frame.payload);
+                break;
+            case "people.sync":
+                receivePeople(frame.payload);
                 break;
             case "video.start":
                 listener.onVideoStart(parseFrameRate(frame.payload));
@@ -290,7 +334,63 @@ public final class DeviceLinkClient implements VideoSender.Link {
         report.add("video", videoSpec());
         report.add("screen", screenSpec());
         report.add("audio", audioSpec());
+        report.add("people", peopleSpec());
+        report.add("phone", phoneSpec());
         return report;
+    }
+
+    private static JsonObject peopleSpec() {
+        JsonObject people = new JsonObject();
+        people.addProperty("maxPeople", LinkConstants.MAX_PEOPLE);
+        return people;
+    }
+
+    private static JsonObject phoneSpec() {
+        JsonObject phone = new JsonObject();
+        phone.addProperty("transport", "udp");
+        return phone;
+    }
+
+    private void receivePhoneAccount(JsonObject payload) {
+        JsonElement account = payload.get("account");
+        if (account == null || account.isJsonNull()) {
+            listener.onPhoneAccount(null);
+            return;
+        }
+        try {
+            JsonObject fields = account.getAsJsonObject();
+            listener.onPhoneAccount(new PhoneAccount(fields.get("server").getAsString(), fields.get("port").getAsInt(),
+                    fields.get("username").getAsString(), fields.get("password").getAsString(),
+                    fields.get("answerAfterSeconds").getAsInt()));
+        } catch (IllegalStateException | NullPointerException | NumberFormatException error) {
+            listener.onCommandError("phone", "Unreadable phone account");
+        }
+    }
+
+    private void receiveEnrolmentRequest(JsonObject payload) {
+        try {
+            listener.onEnrolmentRequest(new EnrolmentRequest(payload.get("personId").getAsString(),
+                    payload.get("name").getAsString(), payload.get("role").getAsString(),
+                    payload.get("requestedBy").getAsString()));
+        } catch (IllegalStateException | NullPointerException error) {
+            listener.onCommandError("enrolment", "Unreadable enrolment request");
+        }
+    }
+
+    /** A damaged list is ignored as a whole: acting on half of it would forget faces by mistake. */
+    private void receivePeople(JsonObject payload) {
+        try {
+            JsonArray entries = payload.getAsJsonArray("people");
+            List<Person> people = new ArrayList<>();
+            for (JsonElement entry : entries) {
+                JsonObject fields = entry.getAsJsonObject();
+                people.add(new Person(fields.get("personId").getAsString(), fields.get("name").getAsString(),
+                        fields.get("role").getAsString(), Instant.parse(fields.get("expiresAt").getAsString()).toEpochMilli()));
+            }
+            listener.onPeople(people);
+        } catch (ClassCastException | IllegalStateException | NullPointerException | DateTimeParseException error) {
+            listener.onCommandError("people", "Unreadable list of people");
+        }
     }
 
     private static JsonObject screenSpec() {
@@ -314,6 +414,7 @@ public final class DeviceLinkClient implements VideoSender.Link {
         JsonObject audio = new JsonObject();
         audio.addProperty("sampleRate", LinkConstants.AUDIO_SAMPLE_RATE);
         audio.addProperty("maxClipSeconds", LinkConstants.AUDIO_MAX_CLIP_SECONDS);
+        audio.addProperty("announcements", true);
         return audio;
     }
 
@@ -333,6 +434,17 @@ public final class DeviceLinkClient implements VideoSender.Link {
             }
         } catch (IllegalArgumentException error) {
             listener.onCommandError("sound", error.getMessage());
+        }
+    }
+
+    private void receiveAnnouncement(JsonObject payload) {
+        try {
+            byte[] sound = announcement.add(payload.get("data").getAsString(), payload.get("end").getAsBoolean());
+            if (sound != null) {
+                listener.onAnnouncement(sound);
+            }
+        } catch (IllegalArgumentException error) {
+            listener.onCommandError("announcement", error.getMessage());
         }
     }
 
@@ -402,8 +514,13 @@ public final class DeviceLinkClient implements VideoSender.Link {
 
         @Override
         public void succeed() {
+            succeed(null);
+        }
+
+        @Override
+        public void succeed(String message) {
             if (finished.compareAndSet(false, true)) {
-                sendResult(command.commandId, "succeeded", null);
+                sendResult(command.commandId, "succeeded", message);
                 listener.onCommandSucceeded(command.action);
             }
         }

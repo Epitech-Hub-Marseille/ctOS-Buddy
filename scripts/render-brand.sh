@@ -17,4 +17,6 @@ mkdir -p "$OUTPUT_DIR"
 render ctos-wordmark ctos_wordmark 816,208
 render ctos-wordmark-dark ctos_wordmark_dark 816,208
 render ctos-emblem ctos_emblem 1024,1024
+render ctznos-wordmark ctznos_wordmark 1128,316
+render ctznos-network ctznos_network 1280,800
 cp "$BRAND_DIR/ctos-icon-512.png" "$OUTPUT_DIR/ic_launcher.png"

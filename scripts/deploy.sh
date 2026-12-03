@@ -18,6 +18,7 @@ adb connect "$ROBOT:5555"
 adb -s "$ROBOT:5555" install -r "$APK"
 adb -s "$ROBOT:5555" shell pm grant "$PACKAGE" android.permission.CAMERA
 adb -s "$ROBOT:5555" shell pm grant "$PACKAGE" android.permission.RECORD_AUDIO
+adb -s "$ROBOT:5555" shell pm grant "$PACKAGE" android.permission.WRITE_EXTERNAL_STORAGE
 
 # link.json lives in the app's own external files dir, so no storage permission is needed.
 if [ -n "$LINK_JSON" ]; then

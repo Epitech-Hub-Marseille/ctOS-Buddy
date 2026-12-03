@@ -20,7 +20,8 @@ import java.util.concurrent.Executors;
 /**
  * Background service that keeps the robot connected to the ctOS server. It lives apart from the
  * activity so a paused app (Companion can interrupt it) does not drop the connection. The screen
- * asks it to fetch a server key, to pair with that server and to forget it.
+ * asks it to fetch a server key, to pair with that server and to forget it, and passes on the
+ * answers to the consent question and the hang-up button.
  */
 public class LinkService extends Service {
     private static final String CHANNEL_ID = "ctos-link";
@@ -28,7 +29,14 @@ public class LinkService extends Service {
     private static final String ACTION_FETCH_KEY = "com.ctos.buddy.FETCH_KEY";
     private static final String ACTION_PAIR = "com.ctos.buddy.PAIR";
     private static final String ACTION_FORGET = "com.ctos.buddy.FORGET";
+    private static final String ACTION_ACCEPT = "com.ctos.buddy.ACCEPT_ENROLMENT";
+    private static final String ACTION_DECLINE = "com.ctos.buddy.DECLINE_ENROLMENT";
+    private static final String ACTION_DISMISS = "com.ctos.buddy.DISMISS_ENROLMENT";
+    private static final String ACTION_HANG_UP = "com.ctos.buddy.HANG_UP";
+    private static final String ACTION_START_RECOGNITION = "com.ctos.buddy.START_RECOGNITION";
+    private static final String ACTION_STOP_RECOGNITION = "com.ctos.buddy.STOP_RECOGNITION";
     private static final String EXTRA_ADDRESS = "address";
+    private static final String EXTRA_PERSON = "person";
 
     private final LinkStatusStore status = LinkStatusStore.get();
     private final ExecutorService network = Executors.newSingleThreadExecutor();
@@ -53,6 +61,25 @@ public class LinkService extends Service {
         return new Intent(context, LinkService.class).setAction(ACTION_FORGET);
     }
 
+    /** The person at the robot answered the consent question about this id. */
+    static Intent answerEnrolment(Context context, String personId, boolean isAccepted) {
+        return new Intent(context, LinkService.class)
+                .setAction(isAccepted ? ACTION_ACCEPT : ACTION_DECLINE).putExtra(EXTRA_PERSON, personId);
+    }
+
+    static Intent dismissEnrolment(Context context) {
+        return new Intent(context, LinkService.class).setAction(ACTION_DISMISS);
+    }
+
+    static Intent hangUp(Context context) {
+        return new Intent(context, LinkService.class).setAction(ACTION_HANG_UP);
+    }
+
+    /** The person at the robot opens or closes the recognition view. */
+    static Intent recognition(Context context, boolean isOn) {
+        return new Intent(context, LinkService.class).setAction(isOn ? ACTION_START_RECOGNITION : ACTION_STOP_RECOGNITION);
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(NOTIFICATION_ID, buildNotification());
@@ -66,6 +93,18 @@ public class LinkService extends Service {
             pairWith(intent.getStringExtra(EXTRA_ADDRESS));
         } else if (ACTION_FORGET.equals(action)) {
             forgetServer();
+        } else if (ACTION_ACCEPT.equals(action)) {
+            session.acceptEnrolment(intent.getStringExtra(EXTRA_PERSON));
+        } else if (ACTION_DECLINE.equals(action)) {
+            session.declineEnrolment(intent.getStringExtra(EXTRA_PERSON));
+        } else if (ACTION_DISMISS.equals(action)) {
+            session.dismissEnrolmentResult();
+        } else if (ACTION_HANG_UP.equals(action)) {
+            session.hangUp();
+        } else if (ACTION_START_RECOGNITION.equals(action)) {
+            session.startRecognitionOnRobot();
+        } else if (ACTION_STOP_RECOGNITION.equals(action)) {
+            session.stopRecognitionOnRobot();
         }
         return START_STICKY; // the system restarts the service if it is killed
     }
@@ -155,6 +194,7 @@ public class LinkService extends Service {
         }
         try {
             LinkConfig.forgetPairing(this);
+            PeopleFeature.forgetEveryone(this);
             restartSession();
         } catch (IOException error) {
             status.setPhase(LinkStatus.Phase.SETUP_REQUIRED, "Cannot forget the server: " + error.getMessage());
