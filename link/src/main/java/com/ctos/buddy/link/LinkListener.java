@@ -21,7 +21,16 @@ public interface LinkListener {
     /** The operator sent a JPEG for the screen, or null to remove it. */
     void onScreenImage(byte[] jpeg);
 
-    /** Someone is watching in the console: stream video. Repeated when another watcher joins. */
+    /** A piece of what the operator is saying right now, PCM as in LinkConstants. */
+    void onSpeech(byte[] pcm);
+
+    /** The operator played a sound clip, whole. */
+    void onSoundClip(byte[] pcm);
+
+    /** Silence the speaker: the operator asked, or the link dropped. */
+    void onAudioStop();
+
+    /** Someone is watching in the console: stream video and sound. Repeated when another watcher joins. */
     void onVideoStart(int framesPerSecond);
 
     /** Nobody is watching any more, or the link dropped. */

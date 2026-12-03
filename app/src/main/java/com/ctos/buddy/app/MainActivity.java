@@ -19,6 +19,7 @@ import com.bfr.buddysdk.BuddyActivity;
 import com.ctos.buddy.link.RobotAttachment;
 import com.ctos.buddy.link.ServerAddress;
 import com.ctos.buddy.R;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -32,7 +33,7 @@ import java.util.List;
  */
 public class MainActivity extends BuddyActivity implements LinkStatusStore.Listener {
     private static final long RECORDING_BLINK_MS = 700;
-    private static final int CAMERA_PERMISSION_REQUEST = 1;
+    private static final int PERMISSION_REQUEST = 1;
 
     private ObjectAnimator blink;
     private EditText hostField;
@@ -54,7 +55,7 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
 
         setUpPairingControls();
         setUpWindowTabs();
-        askForCameraPermission();
+        askForCapturePermissions();
         startForegroundService(new Intent(this, LinkService.class));
     }
 
@@ -63,10 +64,16 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         findViewById(R.id.tab_picture).setOnClickListener(view -> LinkStatusStore.get().selectPicture(true));
     }
 
-    /** The video reads the camera directly. scripts/deploy.sh grants this, the dialog covers other installs. */
-    private void askForCameraPermission() {
-        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] {Manifest.permission.CAMERA}, CAMERA_PERMISSION_REQUEST);
+    /** For the video and its sound. scripts/deploy.sh grants these, the dialog covers other installs. */
+    private void askForCapturePermissions() {
+        List<String> missing = new ArrayList<>();
+        for (String permission : new String[] {Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                missing.add(permission);
+            }
+        }
+        if (!missing.isEmpty()) {
+            requestPermissions(missing.toArray(new String[0]), PERMISSION_REQUEST);
         }
     }
 
@@ -168,7 +175,7 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         } else {
             renderConnection(status);
         }
-        renderRecording(status.cameraActive);
+        renderRecording(status.cameraActive, status.microphoneActive);
     }
 
     private void renderConnection(LinkStatus status) {
@@ -263,13 +270,17 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         }
     }
 
-    /** Red dot on whenever frames are being captured, blinking so it is hard to miss. */
-    private void renderRecording(boolean cameraActive) {
+    /** Red dot on whenever picture or sound are being captured, blinking so it is hard to miss. */
+    private void renderRecording(boolean cameraActive, boolean microphoneActive) {
         View indicator = findViewById(R.id.indicator_recording);
-        show(R.id.indicator_recording, cameraActive);
-        if (cameraActive && !blink.isRunning()) {
+        boolean isCapturing = cameraActive || microphoneActive;
+        show(R.id.indicator_recording, isCapturing);
+        int label = !microphoneActive ? R.string.recording
+                : cameraActive ? R.string.recording_with_sound : R.string.recording_sound;
+        setText(R.id.text_recording, getString(label));
+        if (isCapturing && !blink.isRunning()) {
             blink.start();
-        } else if (!cameraActive) {
+        } else if (!isCapturing) {
             blink.cancel();
             indicator.setAlpha(1f);
         }

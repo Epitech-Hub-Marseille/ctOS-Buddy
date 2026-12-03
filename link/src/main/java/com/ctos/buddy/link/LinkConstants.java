@@ -25,6 +25,15 @@ public final class LinkConstants {
     /** Largest JPEG accepted for the screen, announced in the capability report. */
     public static final int SCREEN_IMAGE_MAX_BYTES = 256 * 1024;
 
+    /** Sound both ways: 16 bit little endian PCM, mono. */
+    public static final int AUDIO_SAMPLE_RATE = 16_000;
+    public static final int AUDIO_BYTES_PER_SECOND = AUDIO_SAMPLE_RATE * 2;
+    /** A tenth of a second, the piece the microphone sends and the speaker plays. */
+    public static final int AUDIO_PIECE_BYTES = AUDIO_BYTES_PER_SECOND / 10;
+    /** Longest sound clip accepted, announced in the capability report. */
+    public static final int AUDIO_MAX_CLIP_SECONDS = 30;
+    public static final int AUDIO_MAX_CLIP_BYTES = AUDIO_MAX_CLIP_SECONDS * AUDIO_BYTES_PER_SECOND;
+
     public static final long BACKOFF_MIN_MS = 1_000;
     public static final long BACKOFF_MAX_MS = 60_000;
     public static final long HANDSHAKE_TIMEOUT_MS = 10_000;

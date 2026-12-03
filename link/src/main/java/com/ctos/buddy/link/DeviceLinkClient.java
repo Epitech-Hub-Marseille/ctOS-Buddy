@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.util.Base64;
 import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,6 +42,7 @@ public final class DeviceLinkClient implements VideoSender.Link {
     private final ExecutorService commandWorker = Executors.newSingleThreadExecutor();
     private final Random random = new Random();
     private final ScreenImageAssembler screenImage = new ScreenImageAssembler();
+    private final ClipAssembler soundClip = new ClipAssembler();
     private final Object sendLock = new Object();
 
     private WebSocket socket;
@@ -106,6 +108,16 @@ public final class DeviceLinkClient implements VideoSender.Link {
         payload.addProperty("key", isKey);
         payload.addProperty("end", isEnd);
         return send("video.frame", payload);
+    }
+
+    /** A piece of what the microphone hears. Dropped when the link is behind, like video. */
+    public boolean sendAudio(byte[] pcm) {
+        if (queuedBytes() > LinkConstants.VIDEO_MAX_QUEUED_BYTES) {
+            return false;
+        }
+        JsonObject payload = new JsonObject();
+        payload.addProperty("data", Base64.getEncoder().encodeToString(pcm));
+        return send("audio.frame", payload);
     }
 
     private boolean send(String type, JsonObject payload) {
@@ -216,6 +228,8 @@ public final class DeviceLinkClient implements VideoSender.Link {
             socket = null;
         }
         screenImage.reset();
+        soundClip.reset();
+        listener.onAudioStop();
         listener.onController(ControllerInfo.none());
         listener.onVideoStop();
         listener.onStateChange(LinkListener.State.CLOSED, detail);
@@ -247,6 +261,16 @@ public final class DeviceLinkClient implements VideoSender.Link {
                 screenImage.reset();
                 listener.onScreenImage(null);
                 break;
+            case "audio.talk":
+                receiveSpeech(frame.payload);
+                break;
+            case "audio.clip":
+                receiveSoundClip(frame.payload);
+                break;
+            case "audio.stop":
+                soundClip.reset();
+                listener.onAudioStop();
+                break;
             case "video.start":
                 listener.onVideoStart(parseFrameRate(frame.payload));
                 break;
@@ -265,6 +289,7 @@ public final class DeviceLinkClient implements VideoSender.Link {
         report.add("actions", ActionDefinitions.buddyActions());
         report.add("video", videoSpec());
         report.add("screen", screenSpec());
+        report.add("audio", audioSpec());
         return report;
     }
 
@@ -282,6 +307,32 @@ public final class DeviceLinkClient implements VideoSender.Link {
             }
         } catch (IllegalArgumentException error) {
             listener.onCommandError("screen image", error.getMessage());
+        }
+    }
+
+    private static JsonObject audioSpec() {
+        JsonObject audio = new JsonObject();
+        audio.addProperty("sampleRate", LinkConstants.AUDIO_SAMPLE_RATE);
+        audio.addProperty("maxClipSeconds", LinkConstants.AUDIO_MAX_CLIP_SECONDS);
+        return audio;
+    }
+
+    private void receiveSpeech(JsonObject payload) {
+        try {
+            listener.onSpeech(Base64.getDecoder().decode(payload.get("data").getAsString()));
+        } catch (IllegalArgumentException error) {
+            listener.onCommandError("speech", "Speech is not base64");
+        }
+    }
+
+    private void receiveSoundClip(JsonObject payload) {
+        try {
+            byte[] clip = soundClip.add(payload.get("data").getAsString(), payload.get("end").getAsBoolean());
+            if (clip != null) {
+                listener.onSoundClip(clip);
+            }
+        } catch (IllegalArgumentException error) {
+            listener.onCommandError("sound", error.getMessage());
         }
     }
 

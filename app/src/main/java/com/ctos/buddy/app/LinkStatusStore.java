@@ -35,6 +35,7 @@ final class LinkStatusStore {
     private ControllerInfo controller = ControllerInfo.none();
     private String controlSince = "";
     private boolean cameraActive;
+    private boolean microphoneActive;
     private boolean robotReady;
     private boolean isPairingAllowed;
     private String offerUrl = "";
@@ -52,7 +53,7 @@ final class LinkStatusStore {
         return new LinkStatus(phase, detail, serverUrl, deviceName, deviceId, fingerprint, batteryPercent,
                 controller, controlSince, cameraActive, robotReady, activity.lines(), isPairingAllowed, offerUrl,
                 offerFingerprint, canChangeServer, isParking, isCharging, screenContent.picture(),
-                screenContent.isPictureSelected());
+                screenContent.isPictureSelected(), microphoneActive);
     }
 
     void addListener(Listener listener) {
@@ -112,7 +113,7 @@ final class LinkStatusStore {
             phase = LinkStatus.Phase.STARTING;
             detail = serverUrl = deviceName = deviceId = fingerprint = "";
             offerUrl = offerFingerprint = controlSince = "";
-            isPairingAllowed = canChangeServer = cameraActive = false;
+            isPairingAllowed = canChangeServer = cameraActive = microphoneActive = false;
             controller = ControllerInfo.none();
             activity.onController(controller);
             screenContent.onController(controller);
@@ -145,6 +146,13 @@ final class LinkStatusStore {
     void setCameraActive(boolean active) {
         synchronized (this) {
             cameraActive = active;
+        }
+        publish();
+    }
+
+    void setMicrophoneActive(boolean active) {
+        synchronized (this) {
+            microphoneActive = active;
         }
         publish();
     }

@@ -17,6 +17,12 @@ class ManifestPermissionsTest {
     private static final String[] USED_RESOURCES = {"SPEECH", "WHEELS", "HEAD", "FACE", "LEDS", "SENSOR_MODULE", "VISION"};
 
     @Test
+    void declares_the_microphone() throws IOException {
+        String manifest = new String(Files.readAllBytes(Paths.get(MANIFEST)), StandardCharsets.UTF_8);
+        assertTrue(manifest.contains("android.permission.RECORD_AUDIO"), "AndroidManifest.xml lacks RECORD_AUDIO");
+    }
+
+    @Test
     void declares_every_robot_resource_the_app_uses() throws IOException {
         String manifest = new String(Files.readAllBytes(Paths.get(MANIFEST)), StandardCharsets.UTF_8);
         for (String resource : USED_RESOURCES) {
