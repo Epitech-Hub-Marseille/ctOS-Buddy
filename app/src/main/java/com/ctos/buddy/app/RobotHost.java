@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import android.util.Log;
 import com.ctos.buddy.link.RobotActions;
 
 /**
@@ -8,6 +9,7 @@ import com.ctos.buddy.link.RobotActions;
  * activity. While nothing is registered, commands fail with a clear message instead of crashing.
  */
 final class RobotHost {
+    private static final String TAG = "RobotHost";
     private static volatile BuddyRobot robot;
 
     private RobotHost() {
@@ -15,11 +17,13 @@ final class RobotHost {
 
     static void register(BuddyRobot buddy) {
         robot = buddy;
+        Log.i(TAG, "robot attached");
         LinkStatusStore.get().setRobotReady(true);
     }
 
     static void unregister() {
         robot = null;
+        Log.i(TAG, "robot detached, commands and camera wait for the activity");
         LinkStatusStore.get().setRobotReady(false);
     }
 

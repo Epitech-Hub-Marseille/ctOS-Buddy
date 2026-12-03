@@ -16,6 +16,7 @@ APP_FILES=/sdcard/Android/data/$PACKAGE/files
 
 adb connect "$ROBOT:5555"
 adb -s "$ROBOT:5555" install -r "$APK"
+adb -s "$ROBOT:5555" shell pm grant "$PACKAGE" android.permission.CAMERA
 
 # link.json lives in the app's own external files dir, so no storage permission is needed.
 if [ -n "$LINK_JSON" ]; then

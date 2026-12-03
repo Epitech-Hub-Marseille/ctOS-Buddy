@@ -18,6 +18,7 @@ public class RingView extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF bounds = new RectF();
     private int percent = 0;
+    private boolean isCharging;
 
     public RingView(Context context, AttributeSet attributes) {
         super(context, attributes);
@@ -27,12 +28,12 @@ public class RingView extends View {
             paint.setStrokeWidth(stroke);
         }
         track.setColor(context.getColor(R.color.ring_track));
-        fill.setColor(context.getColor(R.color.text));
     }
 
-    /** Values below 0 leave only the empty ring. */
-    void setPercent(int value) {
+    /** Values below 0 leave only the empty ring. The ring is green while the battery charges. */
+    void setLevel(int value, boolean charging) {
         percent = Math.max(0, Math.min(100, value));
+        isCharging = charging;
         invalidate();
     }
 
@@ -41,6 +42,7 @@ public class RingView extends View {
         float inset = track.getStrokeWidth() / 2;
         bounds.set(inset, inset, getWidth() - inset, getHeight() - inset);
         canvas.drawOval(bounds, track);
+        fill.setColor(getContext().getColor(isCharging ? R.color.charging : R.color.text));
         canvas.drawArc(bounds, TOP_ANGLE, percent * DEGREES_PER_PERCENT, false, fill);
     }
 }

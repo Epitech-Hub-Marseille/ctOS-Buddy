@@ -1,8 +1,10 @@
 package com.ctos.buddy.app;
 
+import android.Manifest;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -11,8 +13,10 @@ import android.view.animation.Animation;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.TextView;
 import com.bfr.buddysdk.BuddyActivity;
+import com.ctos.buddy.link.RobotAttachment;
 import com.ctos.buddy.link.ServerAddress;
 import com.ctos.buddy.R;
 import java.util.List;
@@ -28,11 +32,15 @@ import java.util.List;
  */
 public class MainActivity extends BuddyActivity implements LinkStatusStore.Listener {
     private static final long RECORDING_BLINK_MS = 700;
+    private static final int CAMERA_PERMISSION_REQUEST = 1;
 
     private ObjectAnimator blink;
     private EditText hostField;
     private LinkStatus lastStatus;
     private boolean isTypingHost;
+
+    private final RobotAttachment<BuddyRobot> robotAttachment =
+            new RobotAttachment<>(BuddyRobot::new, RobotHost::register, RobotHost::unregister);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,7 +53,21 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         blink.setRepeatCount(Animation.INFINITE);
 
         setUpPairingControls();
+        setUpWindowTabs();
+        askForCameraPermission();
         startForegroundService(new Intent(this, LinkService.class));
+    }
+
+    private void setUpWindowTabs() {
+        findViewById(R.id.tab_log).setOnClickListener(view -> LinkStatusStore.get().selectPicture(false));
+        findViewById(R.id.tab_picture).setOnClickListener(view -> LinkStatusStore.get().selectPicture(true));
+    }
+
+    /** The video reads the camera directly. scripts/deploy.sh grants this, the dialog covers other installs. */
+    private void askForCameraPermission() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.CAMERA}, CAMERA_PERMISSION_REQUEST);
+        }
     }
 
     /** The key is fetched as soon as the address is entered: the Done key, or leaving the field. */
@@ -90,7 +112,7 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
     /** Called when the SDK is ready. The robot is handed to the service from here, never earlier. */
     @Override
     public void onSDKReady() {
-        RobotHost.register(new BuddyRobot());
+        robotAttachment.onSdkReady();
     }
 
     @Override
@@ -100,9 +122,15 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        robotAttachment.onResume();
+    }
+
+    @Override
     protected void onPause() {
         // The SDK must not be used from onPause on (guide, section 6), so the robot is released first.
-        RobotHost.unregister();
+        robotAttachment.onPause();
         super.onPause();
     }
 
@@ -186,7 +214,8 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
     }
 
     private void renderSystemBar(LinkStatus status) {
-        setText(R.id.text_system_bar, getString(R.string.system_bar, battery(status)));
+        int label = status.isCharging ? R.string.system_bar_charging : R.string.system_bar;
+        setText(R.id.text_system_bar, getString(label, battery(status)));
     }
 
     private void renderHeader(boolean isControlled) {
@@ -199,10 +228,11 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         setText(R.id.field_device_id, orDash(status.deviceId));
         setText(R.id.field_server, orDash(status.serverUrl));
         setText(R.id.field_robot, robotState(status));
-        setText(R.id.text_link_note,
-                getString(status.cameraActive ? R.string.link_watched : R.string.link_secured));
+        int note = status.cameraActive ? R.string.link_watched : R.string.link_secured;
+        setText(R.id.text_link_note, getString(status.isParking ? R.string.link_parking : note));
         setText(R.id.text_battery, battery(status));
-        ((RingView) findViewById(R.id.ring_battery)).setPercent(status.batteryPercent);
+        renderChargingColors(status.isCharging);
+        ((RingView) findViewById(R.id.ring_battery)).setLevel(status.batteryPercent, status.isCharging);
     }
 
     private void renderOverride(LinkStatus status) {
@@ -211,6 +241,26 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         setText(R.id.field_since, status.controlSince);
         setText(R.id.field_override_robot, robotState(status));
         setText(R.id.text_activity, joinLines(status.activity));
+        renderWindow(status);
+    }
+
+    private void renderChargingColors(boolean isCharging) {
+        setText(R.id.text_battery_title, getString(isCharging ? R.string.battery_charging : R.string.battery_title));
+        int color = getColor(isCharging ? R.color.charging : R.color.text);
+        ((TextView) findViewById(R.id.text_battery_title)).setTextColor(color);
+        ((TextView) findViewById(R.id.text_battery)).setTextColor(color);
+    }
+
+    /** The window holds the log, or the picture of the operator when its tab is selected. */
+    private void renderWindow(LinkStatus status) {
+        show(R.id.tab_picture, status.picture != null);
+        show(R.id.image_picture, status.isPictureSelected);
+        show(R.id.text_activity, !status.isPictureSelected);
+        ((ImageView) findViewById(R.id.image_picture)).setImageBitmap(status.picture);
+        int selected = status.isPictureSelected ? R.id.tab_picture : R.id.tab_log;
+        for (int tab : new int[] {R.id.tab_log, R.id.tab_picture}) {
+            findViewById(tab).setBackgroundResource(tab == selected ? R.color.window : R.color.tab_idle);
+        }
     }
 
     /** Red dot on whenever frames are being captured, blinking so it is hard to miss. */

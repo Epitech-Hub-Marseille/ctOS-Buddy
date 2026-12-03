@@ -5,7 +5,7 @@
      Pick a state with ?state=<name>, the names are the keys of the object at the end of the script -->
 <style>
   :root { --navy:#0B1730; --band:#C41A3D; --calm:#2A3650; --bar:#D6D8DB; --window:#ECEDEF; --body:#D3D5D9; --stripe:#C3C6CC;
-          --field:#D9DBDE; --ink:#15181D; --soft:#4E5663; --muted:#9AA6BD; --terminal:#050608; --rec:#FF2D2D; }
+          --field:#D9DBDE; --ink:#15181D; --soft:#4E5663; --muted:#9AA6BD; --terminal:#050608; --rec:#FF2D2D; --charging:#3DDC84; --tab:#B4B8BF; }
   * { box-sizing: border-box; margin: 0; }
   body { width:1280px; height:800px; background:#000; color:#fff; font-family: Roboto, "Segoe UI", system-ui, sans-serif;
          position:relative; overflow:hidden; line-height:1.25; }
@@ -41,8 +41,11 @@
   .alarm { background:var(--band); text-align:center; padding:14px; font-size:34px; font-weight:700; }
   .override .column { margin-right:32px; }
   .terminal { flex:1; background:var(--terminal); display:flex; flex-direction:column; min-width:0; }
-  .tabs { height:40px; background:var(--bar); display:flex; align-items:flex-end; padding-left:12px; }
-  .tabs span { height:32px; background:var(--window); color:var(--ink); font-family:monospace; font-size:15px; display:flex; align-items:center; padding:0 14px; white-space:pre; }
+  .charging .battery { color:var(--charging); }
+  .tabs { height:56px; background:var(--bar); display:flex; align-items:flex-end; padding-left:12px; }
+  .tabs span { height:48px; margin-right:4px; background:var(--window); color:var(--ink); font-family:monospace; font-size:15px; display:flex; align-items:center; padding:0 14px; white-space:pre; }
+  .tabs span.idle { background:var(--tab); }
+  .picture { flex:1; margin:12px; background:var(--calm); display:flex; align-items:center; justify-content:center; color:var(--muted); }
   .log { flex:1; display:flex; flex-direction:column; justify-content:flex-end; padding:16px; font-family:monospace; font-size:15px; white-space:pre; line-height:1.5; }
   .rec { position:absolute; top:46px; left:50%; transform:translateX(-50%); display:flex; align-items:center; background:var(--terminal);
          padding:10px; color:var(--rec); font-size:18px; font-weight:700; }
@@ -53,8 +56,8 @@
   const brand = "../../app/src/main/res/drawable-nodpi/";
   const wordmark = (name) => `<img src="${brand}${name}.png" width="204" height="52" alt="ctOS">`;
   const emblem = (size, extra = "") => `<img ${extra} src="${brand}ctos_emblem.png" width="${size}" height="${size}" alt="">`;
-  const ring = (percent) => `<svg width="400" height="400" fill="none" stroke-width="30"><circle cx="200" cy="200" r="185" stroke="#ffffff22"/>
-    <circle cx="200" cy="200" r="185" stroke="#fff" pathLength="100" stroke-dasharray="${percent} 100" transform="rotate(-90 200 200)"/></svg>`;
+  const ring = (percent, color = "#fff") => `<svg width="400" height="400" fill="none" stroke-width="30"><circle cx="200" cy="200" r="185" stroke="#ffffff22"/>
+    <circle cx="200" cy="200" r="185" stroke="${color}" pathLength="100" stroke-dasharray="${percent} 100" transform="rotate(-90 200 200)"/></svg>`;
   const field = (label, value, style = "") => `<div class="label">${label}</div><div class="field" style="${style}">${value}</div>`;
   const state = new URLSearchParams(location.search).get("state") || "online";
 
@@ -80,22 +83,25 @@
   </div></div>`;
 
   const header = (battery) => `<div class="bar">BATTERY ${battery}</div><div class="band">${wordmark("ctos_wordmark")}${emblem(58)}</div>`;
-  const idle = (battery, percent) => `<div class="profile">${header(battery)}<div class="panel">
+  const idle = (battery, percent, isCharging = false) => `<div class="profile ${isCharging ? "charging" : ""}">${header(isCharging ? battery + " CHARGING" : battery)}<div class="panel">
     <div class="column">${field("NAME", "Buddy Lobby")}
       <div class="pair" style="--first:2"><div>${field("DEVICE ID", "dev-4f2a9c01d7e3")}</div><div>${field("MODEL", "Buddy")}</div></div>
       ${field("SERVER", "https://ctos.example.org")}${field("ROBOT", "Ready to take commands")}
       <div class="note">LINK ENCRYPTED. NOBODY IS CONTROLLING THIS ROBOT.</div></div>
-    <div class="right"><div class="battery"><span>BATTERY\nLEVEL</span><b>${battery}</b></div><div class="ring">${ring(percent)}${emblem(220, 'style="position:relative"')}</div></div>
+    <div class="right"><div class="battery"><span>BATTERY\n${isCharging ? "CHARGING" : "LEVEL"}</span><b>${battery}</b></div><div class="ring">${ring(percent, isCharging ? "#3DDC84" : "#fff")}${emblem(220, 'style="position:relative"')}</div></div>
   </div></div>`;
 
   const log = ["18:40:12 [ !! ] Control taken by Camille Martin (operator)", "18:40:12 [ .. ] Order speak received",
     "18:40:14 [ OK ] Order speak done", "18:40:19 [ -- ] Camera on", "18:40:23 [ !! ] Live control: drive",
     "18:40:27 [ -- ] Drive stream lost, robot stopped"];
-  const override = (lines) => `<div class="profile override-header">${header("77 %")}<div class="panel override">
+  const logWindow = (lines) => `<div class="tabs"><span>override.log   ×</span></div><div class="log">${lines.join("\n")}</div>`;
+  // The picture itself is whatever the operator sends, a grey box stands in for it.
+  const pictureWindow = `<div class="tabs"><span class="idle">override.log   ×</span><span>image.jpg   ×</span></div><div class="picture">picture sent by the operator</div>`;
+  const override = (lines, content = logWindow(lines)) => `<div class="profile override-header">${header("77 %")}<div class="panel override">
     <div class="column"><div class="alarm">REMOTE OVERRIDE</div>${field("REMOTELY CONTROLLED BY", "Camille Martin", "font-size:40px")}
       <div class="pair"><div>${field("ROLE", "operator")}</div><div>${field("SINCE", "18:40")}</div></div>
       ${field("ROBOT", "Ready to take commands")}</div>
-    <div class="terminal"><div class="tabs"><span>override.log   ×</span></div><div class="log">${lines.join("\n")}</div></div>
+    <div class="terminal">${content}</div>
   </div></div>`;
   const recording = `<div class="rec"><i></i>REC</div>`;
 
@@ -118,6 +124,8 @@
     connecting: connect({ ...registered, phase: "Connecting", detail: "" }),
     connected: idle("-", 0),
     online: idle("77 %", 77),
+    charging: idle("37 %", 37, true),
+    picture: override(log, pictureWindow),
     takeover: override(log.slice(0, 1)),
     controlled: override(log) + recording,
   }[state]);

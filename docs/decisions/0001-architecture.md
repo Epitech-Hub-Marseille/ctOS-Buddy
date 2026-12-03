@@ -22,3 +22,9 @@ The robot must stay connected to the ctOS server like a background service, show
 - Robot actions need the app in the foreground. If Companion or a technician moves another app on top, commands fail until the app is back. The link, telemetry (tablet battery as fallback) and enrollment keep working.
 - Uninstalling the app deletes the Keystore key, the robot must be enrolled again and the old device removed in the console.
 - The SDK import paths of the AIDL types are not printed in the guide, they are listed in `BuddyRobot` and must be confirmed on the first build.
+
+## Fix: robot stayed not ready after a pause
+- Symptom: video stayed black and commands were refused while the app was in front. The screen read "Not ready, commands are refused".
+- Cause: the robot was released in `onPause` and only handed back in `onSDKReady`. SDK 2.4.4 repeats that call from `onStart`, so a pause followed directly by a resume never got the robot back. BuddyOS did exactly that when it relaunched the app.
+- Fix: `RobotAttachment` hands the robot back on resume once the SDK has been ready. `RobotAttachmentTest` covers the sequence.
+- Safeguard: attach, detach and the reason video is waiting are logged.

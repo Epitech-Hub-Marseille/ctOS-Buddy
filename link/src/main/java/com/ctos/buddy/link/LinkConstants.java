@@ -7,16 +7,23 @@ public final class LinkConstants {
     /** Largest frame either side accepts, before and after encryption. */
     public static final int MAX_FRAME_BYTES = 64 * 1024;
 
-    /** Picture announced in the capability report. The camera gives 1024x768, the same 4:3 shape. */
-    public static final int VIDEO_WIDTH = 480;
-    public static final int VIDEO_HEIGHT = 360;
-    public static final int VIDEO_MAX_FPS = 5;
-    /** Longest base64 picture the contract accepts in video.frame (MAX_VIDEO_FRAME_CHARS). */
+    /** H.264 stream announced in the capability report, the full 4:3 view of the wide angle camera. */
+    public static final int VIDEO_WIDTH = 1280;
+    public static final int VIDEO_HEIGHT = 960;
+    public static final int VIDEO_MAX_FPS = 30;
+    public static final int VIDEO_BITS_PER_SECOND = 3_000_000;
+    public static final int VIDEO_KEY_PICTURE_SECONDS = 2;
+    /** Longest base64 data the contract accepts in video.frame (MAX_VIDEO_FRAME_CHARS). */
     public static final int VIDEO_MAX_BASE64_CHARS = 48_000;
-    /** Largest JPEG that stays within that after base64, which writes 4 characters per 3 bytes. */
-    public static final int VIDEO_MAX_JPEG_BYTES = VIDEO_MAX_BASE64_CHARS / 4 * 3;
-    /** A frame is dropped when this much video is already waiting in the socket queue. */
-    public static final long VIDEO_MAX_QUEUED_BYTES = 2L * MAX_FRAME_BYTES;
+    /** Largest part of a picture that stays within that, base64 writes 4 characters per 3 bytes. */
+    public static final int VIDEO_PART_BYTES = VIDEO_MAX_BASE64_CHARS / 4 * 3;
+    /** Largest picture the server puts back together (MAX_PICTURE_BYTES in ctos-server). */
+    public static final int VIDEO_MAX_PICTURE_BYTES = 512 * 1024;
+    /** Pictures are dropped when this much is already waiting to leave, under a second of video. */
+    public static final long VIDEO_MAX_QUEUED_BYTES = 256L * 1024;
+
+    /** Largest JPEG accepted for the screen, announced in the capability report. */
+    public static final int SCREEN_IMAGE_MAX_BYTES = 256 * 1024;
 
     public static final long BACKOFF_MIN_MS = 1_000;
     public static final long BACKOFF_MAX_MS = 60_000;

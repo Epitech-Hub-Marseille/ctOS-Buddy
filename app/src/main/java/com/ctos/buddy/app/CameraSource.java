@@ -1,9 +1,9 @@
 package com.ctos.buddy.app;
 
-import android.graphics.Bitmap;
-
-/** Camera access, kept apart from RobotActions because it needs Android types. */
+/** Hands the wide angle camera over between the Vision service and this app. */
 interface CameraSource {
-    /** Latest wide angle camera image, or null when the camera is not available. */
-    Bitmap captureFrame();
+    /** Asks the Vision service to let go of the camera and waits a moment for its answer. */
+    void releaseCamera() throws InterruptedException;
+
+    void restoreCamera();
 }

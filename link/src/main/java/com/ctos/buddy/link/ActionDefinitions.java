@@ -4,8 +4,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 /**
- * The action list reported in capabilities.report. It mirrors the Buddy simulator in ctos-server
- * (buddyActions) so the console builds the same forms for the real robot.
+ * The action list reported in capabilities.report. The console builds a form for every "order" from
+ * this list; "direct" actions are live controls that need a widget on the device page. The first four
+ * actions keep the names and limits of the Buddy simulator in ctos-server, the others exist only here.
  */
 public final class ActionDefinitions {
     public static final String PROTOCOL = "buddy.v1";
@@ -15,11 +16,38 @@ public final class ActionDefinitions {
     public static final String SET_MOOD = "set_mood";
     public static final String MOVE_TO = "move_to";
     public static final String DRIVE = "drive";
+    public static final String MOVE_HEAD = "move_head";
+    public static final String HEAD = "head";
+    public static final String SET_LEDS = "set_leds";
+    public static final String LEDS_OFF = "leds_off";
+    public static final String SET_VOLUME = "set_volume";
+    public static final String ZOOM = "zoom";
+    public static final String STOP = "stop";
+    public static final String RETURN_TO_BASE = "return_to_base";
+    public static final String SET_AUTOPARK = "set_autopark";
+    public static final String ON = "on";
+    public static final String OFF = "off";
 
     public static final double MAX_MOVE_METERS = 5;
     public static final double MAX_TURN_DEGREES = 180;
     public static final double MAX_LINEAR_SPEED = 0.5;
     public static final double MAX_ANGULAR_SPEED = 1.0;
+
+    /** Head angles from the user guide. "Yaw" is the No axis, "pitch" the Yes axis. */
+    public static final double MAX_HEAD_YAW_DEG = 90;
+    public static final double MIN_HEAD_PITCH_DEG = -35;
+    public static final double MAX_HEAD_PITCH_DEG = 45;
+    /** Live head speeds, kept well under what the motors allow (140 and 49.2 degrees a second). */
+    public static final double MAX_HEAD_YAW_SPEED = 60;
+    public static final double MAX_HEAD_PITCH_SPEED = 30;
+
+    public static final int MAX_VOLUME_PERCENT = 300;
+    public static final int MIN_BLINK_MS = 100;
+    public static final int MAX_BLINK_MS = 5_000;
+    public static final int DEFAULT_BLINK_MS = 1_000;
+
+    static final String[] MOODS = {"neutral", "happy", "sad", "surprised", "sleepy", "angry", "grumpy",
+            "scared", "sick", "thinking", "listening", "love"};
 
     private ActionDefinitions() {
     }
@@ -29,14 +57,51 @@ public final class ActionDefinitions {
         actions.add(action(SPEAK, "Speak", "Say a sentence out loud", "order",
                 param("text", "string", true, "Sentence to say", null, null)));
         actions.add(action(SET_MOOD, "Set mood", "Change the facial expression", "order",
-                enumParam("mood", "Target mood", "happy", "sad", "surprised", "sleepy", "angry")));
+                enumParam("mood", "Target mood", MOODS)));
         actions.add(action(MOVE_TO, "Move to", "Go to a position relative to the current one", "order",
                 param("forwardM", "number", true, "Meters forward", -MAX_MOVE_METERS, MAX_MOVE_METERS),
                 param("turnDeg", "number", false, "Rotation in degrees", -MAX_TURN_DEGREES, MAX_TURN_DEGREES)));
         actions.add(action(DRIVE, "Drive", "Live base control, send repeatedly", "direct",
                 param("linear", "number", true, "Speed in m/s", -MAX_LINEAR_SPEED, MAX_LINEAR_SPEED),
                 param("angular", "number", true, "Turn rate in rad/s", -MAX_ANGULAR_SPEED, MAX_ANGULAR_SPEED)));
+        addHeadActions(actions);
+        addLedActions(actions);
+        actions.add(action(SET_VOLUME, "Set volume", "Volume of the robot's speech", "order",
+                param("percent", "number", true, "Percent, 100 is normal", 0.0, (double) MAX_VOLUME_PERCENT)));
+        actions.add(action(ZOOM, "Camera zoom", "Digital zoom on the centre of the camera picture", "direct",
+                param("level", "number", true, "Magnification", CameraZoom.MIN_LEVEL, CameraZoom.MAX_LEVEL)));
+        actions.add(action(STOP, "Stop", "Stop the wheels, the head, speech and a return to base", "direct"));
+        addParkingActions(actions);
         return actions;
+    }
+
+    private static void addParkingActions(JsonArray actions) {
+        actions.add(action(RETURN_TO_BASE, "Return to base", "Drive to the charging station and park, only stop works until then", "order"));
+        actions.add(action(SET_AUTOPARK, "Automatic parking", "Return to base by itself when idle and low", "order",
+                enumParam("mode", "Automatic return", ON, OFF),
+                param("batteryPercent", "number", true, "Return below this battery level",
+                        (double) AutoPark.MIN_THRESHOLD_PERCENT, (double) AutoPark.MAX_THRESHOLD_PERCENT)));
+    }
+
+    private static void addHeadActions(JsonArray actions) {
+        actions.add(action(MOVE_HEAD, "Move head", "Turn the head to an angle", "order",
+                param("yawDeg", "number", false, "Left or right angle", -MAX_HEAD_YAW_DEG, MAX_HEAD_YAW_DEG),
+                param("pitchDeg", "number", false, "Down or up angle", MIN_HEAD_PITCH_DEG, MAX_HEAD_PITCH_DEG)));
+        actions.add(action(HEAD, "Head", "Live neck control, send repeatedly", "direct",
+                param("yawSpeed", "number", true, "Degrees a second, positive looks right",
+                        -MAX_HEAD_YAW_SPEED, MAX_HEAD_YAW_SPEED),
+                param("pitchSpeed", "number", true, "Degrees a second, positive looks up",
+                        -MAX_HEAD_PITCH_SPEED, MAX_HEAD_PITCH_SPEED)));
+    }
+
+    private static void addLedActions(JsonArray actions) {
+        actions.add(action(SET_LEDS, "Set lights", "Colour the shoulder and heart LEDs", "order",
+                enumParam("target", "Which LEDs", LedRequest.TARGETS),
+                enumParam("color", "Colour", LedRequest.colorNames()),
+                enumParam("effect", "fade only works on all", LedRequest.EFFECTS),
+                param("periodMs", "number", false, "Period of blink or fade",
+                        (double) MIN_BLINK_MS, (double) MAX_BLINK_MS)));
+        actions.add(action(LEDS_OFF, "Lights off", "Switch every LED off", "order"));
     }
 
     private static JsonObject action(String name, String label, String description, String mode, JsonObject... params) {

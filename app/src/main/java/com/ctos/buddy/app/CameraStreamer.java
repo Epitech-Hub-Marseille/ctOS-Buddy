@@ -1,37 +1,52 @@
 package com.ctos.buddy.app;
 
-import android.graphics.Bitmap;
+import android.content.Context;
+import android.hardware.camera2.CameraAccessException;
+import android.os.SystemClock;
 import android.util.Log;
+import com.ctos.buddy.link.CameraZoom;
 import com.ctos.buddy.link.DeviceLinkClient;
+import com.ctos.buddy.link.VideoSender;
+import java.io.IOException;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Captures camera frames and sends them over the link while someone watches in the console.
- * The red recording dot on screen follows setCameraActive, which is true only while this thread
- * runs, so the dot cannot be on without frames being captured, or off while they are.
+ * Streams the camera over the link while someone watches in the console. It borrows the wide angle
+ * camera from the Vision service and gives it back afterwards. The red recording dot on screen
+ * follows setCameraActive, which is true from start to stop, so the camera cannot run without it.
  */
 final class CameraStreamer {
     private static final String TAG = "CameraStreamer";
-    private static final long MILLIS_PER_SECOND = 1_000;
-    private static final long NO_FRAME_WAIT_MS = 500;
+    private static final long RETRY_MS = 2_000;
+    private static final long STATS_INTERVAL_MS = 10_000;
 
+    private final Context context;
     private final DeviceLinkClient client;
+    private final CameraZoom zoom;
+    private final AtomicBoolean isKeyPictureWanted = new AtomicBoolean();
+    private volatile boolean isSuspended;
     private Thread worker;
-    private volatile long frameIntervalMs;
+    /** The last stopped worker, which may still be closing the camera. */
+    private Thread previousWorker;
 
-    CameraStreamer(DeviceLinkClient client) {
+    CameraStreamer(Context context, DeviceLinkClient client, CameraZoom zoom) {
+        this.context = context;
         this.client = client;
+        this.zoom = zoom;
     }
 
-    /** Starts capturing, or only changes the rate when already running. */
-    synchronized void start(int framesPerSecond) {
-        frameIntervalMs = MILLIS_PER_SECOND / framesPerSecond;
+    /** Starts streaming. When already running, another watcher joined and needs a key picture. */
+    synchronized void start(final int framesPerSecond) {
         if (worker != null) {
+            isKeyPictureWanted.set(true);
             return;
         }
+        final Thread closing = previousWorker;
         worker = new Thread(new Runnable() {
             @Override
             public void run() {
-                stream();
+                stream(framesPerSecond, closing);
             }
         }, "camera-streamer");
         worker.setDaemon(true);
@@ -45,43 +60,145 @@ final class CameraStreamer {
             return;
         }
         worker.interrupt();
+        previousWorker = worker;
         worker = null;
         LinkStatusStore.get().setCameraActive(false);
         LinkStatusStore.get().addEvent("Camera off");
     }
 
-    private void stream() {
-        boolean hasSentFrame = false;
+    /** While suspended the camera is left to the Vision service, a running stream resumes afterwards. */
+    void setSuspended(boolean suspended) {
+        isSuspended = suspended;
+    }
+
+    /** True from start to stop: somebody in the console wants to see. */
+    synchronized boolean isRequested() {
+        return worker != null;
+    }
+
+    private void stream(int framesPerSecond, Thread closing) {
+        boolean hasReportedFailure = false;
+        String loggedWait = null;
         try {
+            if (closing != null) {
+                closing.join();
+            }
             while (!Thread.currentThread().isInterrupted()) {
-                long startedAt = System.currentTimeMillis();
-                if (sendOneFrame()) {
-                    if (!hasSentFrame) {
-                        Log.i(TAG, "first frame sent");
-                        hasSentFrame = true;
-                    }
-                    long spent = System.currentTimeMillis() - startedAt;
-                    Thread.sleep(Math.max(0, frameIntervalMs - spent));
-                } else {
-                    Thread.sleep(NO_FRAME_WAIT_MS);
+                String waitingFor = reasonToWait();
+                if (waitingFor != null && !waitingFor.equals(loggedWait)) {
+                    Log.i(TAG, "video requested, waiting: " + waitingFor);
                 }
+                loggedWait = waitingFor;
+                String problem = waitingFor != null ? null : streamOnce(framesPerSecond);
+                if (problem != null && !hasReportedFailure) {
+                    LinkStatusStore.get().addEvent(problem);
+                    hasReportedFailure = true;
+                }
+                Thread.sleep(RETRY_MS);
             }
         } catch (InterruptedException stopRequested) {
             Thread.currentThread().interrupt();
         }
     }
 
-    /** False when no frame went out, so the loop waits longer instead of spinning. */
-    private boolean sendOneFrame() {
-        CameraSource camera = RobotHost.camera();
-        if (camera == null) {
-            return false;
+    /** Why the camera cannot be borrowed right now, or null when it can. */
+    private String reasonToWait() {
+        if (isSuspended) {
+            return "returning to base";
         }
-        Bitmap frame = camera.captureFrame();
-        if (frame == null) {
-            return false;
+        return RobotHost.camera() == null ? "the app is paused or the SDK is not ready" : null;
+    }
+
+    /** Runs the camera until stopped or broken. Returns what went wrong, or null. */
+    private String streamOnce(int framesPerSecond) throws InterruptedException {
+        CameraSource source = RobotHost.camera();
+        if (source == null) {
+            return null; // paused since the check, the next round waits
         }
-        String jpegBase64 = FrameEncoder.encode(frame);
-        return jpegBase64 != null && client.sendVideoFrame(jpegBase64);
+        source.releaseCamera();
+        try (H264Camera camera = new H264Camera(zoom, framesPerSecond)) {
+            camera.open(context);
+            LinkReceiver receiver = new LinkReceiver(new VideoSender(client));
+            try {
+                camera.readUntilDone(receiver);
+            } finally {
+                receiver.logEnd();
+            }
+            return null;
+        } catch (IOException | CameraAccessException | RuntimeException error) {
+            // RuntimeException covers a missing camera permission and codec failures.
+            Log.w(TAG, "camera stream failed", error);
+            return "Camera failed: " + error.getMessage();
+        } finally {
+            CameraSource current = RobotHost.camera();
+            if (current != null) {
+                current.restoreCamera();
+            }
+        }
+    }
+
+    /** Sends the pictures and logs the achieved rate now and then, for checks over adb. */
+    private final class LinkReceiver implements H264Camera.Receiver {
+        private final VideoSender sender;
+        private final long startedAt = SystemClock.elapsedRealtime();
+        private long statsSince = startedAt;
+        private int totalSent;
+        private int totalDropped;
+        private int sent;
+        private int dropped;
+        private long sentBytes;
+
+        LinkReceiver(VideoSender sender) {
+            this.sender = sender;
+        }
+
+        @Override
+        public boolean wantsMore() {
+            return !Thread.currentThread().isInterrupted() && !isSuspended && RobotHost.camera() != null;
+        }
+
+        @Override
+        public boolean takeKeyPictureRequest() {
+            return isKeyPictureWanted.getAndSet(false);
+        }
+
+        @Override
+        public void onPicture(byte[] accessUnit, boolean isKey) {
+            VideoSender.Outcome outcome = sender.send(accessUnit, isKey);
+            if (outcome == VideoSender.Outcome.SENT) {
+                if (totalSent == 0) {
+                    Log.i(TAG, "first picture sent after " + (SystemClock.elapsedRealtime() - startedAt) + " ms");
+                }
+                sent++;
+                totalSent++;
+                sentBytes += accessUnit.length;
+            } else {
+                dropped++;
+                totalDropped++;
+            }
+            if (outcome == VideoSender.Outcome.BACKLOGGED) {
+                isKeyPictureWanted.set(true);
+            }
+            logStats();
+        }
+
+        void logEnd() {
+            Log.i(TAG, "video ended after " + (SystemClock.elapsedRealtime() - startedAt) + " ms: "
+                    + totalSent + " pictures sent, " + totalDropped + " dropped");
+        }
+
+        private void logStats() {
+            long elapsed = SystemClock.elapsedRealtime() - statsSince;
+            if (elapsed < STATS_INTERVAL_MS) {
+                return;
+            }
+            double seconds = elapsed / 1000.0;
+            Log.i(TAG, String.format(Locale.ROOT, "video: %.1f pictures a second, %.2f Mbit/s, %d dropped",
+                    sent / seconds, sentBytes * 8 / seconds / 1_000_000, dropped));
+            statsSince = SystemClock.elapsedRealtime();
+            sent = 0;
+            dropped = 0;
+            sentBytes = 0;
+        }
     }
 }

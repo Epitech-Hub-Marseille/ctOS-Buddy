@@ -1,16 +1,21 @@
 package com.ctos.buddy.app;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.BatteryManager;
+import android.util.Log;
 import com.ctos.buddy.R;
 import com.ctos.buddy.link.ActionDefinitions;
+import com.ctos.buddy.link.AutoPark;
+import com.ctos.buddy.link.CameraZoom;
 import com.ctos.buddy.link.ControllerInfo;
 import com.ctos.buddy.link.DeviceLinkClient;
 import com.ctos.buddy.link.DriveSafety;
-import com.ctos.buddy.link.DriveWatchdog;
 import com.ctos.buddy.link.Enrollment;
 import com.ctos.buddy.link.LinkKeys;
 import com.ctos.buddy.link.LinkListener;
+import com.ctos.buddy.link.MotionWatchdog;
 import com.ctos.buddy.link.RobotActions;
 import com.ctos.buddy.link.RobotCommandHandler;
 import com.google.gson.JsonObject;
@@ -26,22 +31,34 @@ import java.util.concurrent.TimeUnit;
  * and the camera stream. Closed and replaced when the robot is paired with a server or forgets it.
  */
 final class LinkSession {
+    private static final String TAG = "LinkSession";
     private static final long TELEMETRY_INTERVAL_MS = 1_000;
+    private static final long PARKING_TICK_MS = 1_000;
+    /** The window is about 700 pixels wide, anything much larger is a mistake or an attack on memory. */
+    private static final int MAX_PICTURE_SIDE = 2_048;
     private static final long ENROLLMENT_POLL_MS = 3_000;
     private static final long ENROLLMENT_RETRY_MS = 10_000;
 
     private final Context context;
     private final LinkStatusStore status = LinkStatusStore.get();
-    private final DriveSafety driveSafety = new DriveSafety();
+    private final DriveSafety wheelSafety = new DriveSafety();
+    private final DriveSafety headSafety = new DriveSafety();
+    private final CameraZoom zoom = new CameraZoom();
+    private final NetworkReadings network;
+    private final AutoPark autoPark;
     private final ScheduledExecutorService timers = Executors.newScheduledThreadPool(2);
     private final Thread setupThread = new Thread(this::setUp, "link-setup");
     private DeviceLinkClient client;
     private CameraStreamer camera;
-    private DriveWatchdog watchdog;
+    private MotionWatchdog watchdog;
     private volatile boolean isClosed;
 
     LinkSession(Context context) {
         this.context = context;
+        network = new NetworkReadings(context);
+        // A thread per answer: a docking run reports a handful of times, and BuddyOS must not be kept waiting.
+        autoPark = new AutoPark(RobotHost::current, new ParkSettings(context), new ParkingEvents(),
+                answer -> new Thread(answer, "docking-answer").start());
     }
 
     void start() {
@@ -51,6 +68,7 @@ final class LinkSession {
     synchronized void close() {
         isClosed = true;
         setupThread.interrupt();
+        autoPark.cancel(System.currentTimeMillis());
         if (camera != null) {
             camera.stop();
         }
@@ -139,12 +157,23 @@ final class LinkSession {
         PublicKey serverKey = LinkKeys.decodePublicKey(config.serverPublicKey);
         client = new DeviceLinkClient(
                 Enrollment.deviceSocketUrl(config.serverUrl), deviceId, identity.privateKey, serverKey,
-                new RobotCommandHandler(driveSafety, RobotHost::current), new Events());
-        camera = new CameraStreamer(client);
+                new RobotCommandHandler(wheelSafety, headSafety, zoom, autoPark, RobotHost::current), new Events());
+        camera = new CameraStreamer(context, client, zoom);
         client.start();
         timers.scheduleWithFixedDelay(this::sendTelemetry, TELEMETRY_INTERVAL_MS, TELEMETRY_INTERVAL_MS, TimeUnit.MILLISECONDS);
-        watchdog = new DriveWatchdog(driveSafety, RobotHost::current, status::addEvent);
+        watchdog = new MotionWatchdog(wheelSafety, headSafety, RobotHost::current, status::addEvent);
         watchdog.start();
+        timers.scheduleWithFixedDelay(this::checkParking, PARKING_TICK_MS, PARKING_TICK_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private void checkParking() {
+        try {
+            boolean isInUse = status.current().controller.active || camera.isRequested();
+            autoPark.tick(System.currentTimeMillis(), isInUse);
+        } catch (RuntimeException error) {
+            // An exception would silently end the schedule, and with it the parking time limit.
+            Log.e(TAG, "parking check failed", error);
+        }
     }
 
     private void sendTelemetry() {
@@ -157,8 +186,15 @@ final class LinkSession {
             metrics.addProperty("batterySource", "tablet");
         }
         metrics.addProperty("camera", status.current().cameraActive ? "on" : "off");
+        if (robot != null) {
+            robot.addReadings(metrics);
+        }
+        metrics.addProperty("cameraZoom", zoom.level());
+        autoPark.addReadings(metrics);
+        network.addTo(metrics);
         int percent = Math.max(0, Math.min(100, battery));
-        report(() -> status.setBatteryPercent(percent));
+        boolean isCharging = robot != null && robot.isCharging();
+        report(() -> status.setBattery(percent, isCharging));
         client.sendTelemetry(percent, metrics);
     }
 
@@ -176,6 +212,48 @@ final class LinkSession {
 
     private synchronized void stopCamera() {
         camera.stop();
+        zoom.reset(); // the next watcher starts with the whole picture
+    }
+
+    /** Null when the data is not a picture of a sensible size. */
+    private static Bitmap decodePicture(byte[] jpeg) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, bounds);
+        if (bounds.outWidth <= 0 || bounds.outWidth > MAX_PICTURE_SIDE || bounds.outHeight > MAX_PICTURE_SIDE) {
+            return null;
+        }
+        return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
+    }
+
+    private final class ParkingEvents implements AutoPark.Listener {
+        @Override
+        public void onParkingStarted() {
+            Log.i(TAG, "returning to base");
+            if (camera != null) {
+                camera.setSuspended(true); // docking looks for the station with this camera
+            }
+            report(() -> {
+                status.setParking(true);
+                status.addEvent("Returning to base, camera paused");
+            });
+            timers.execute(LinkSession.this::sendTelemetry); // the console locks its controls on this
+        }
+
+        @Override
+        public void onParkingEnded(String outcome) {
+            Log.i(TAG, outcome);
+            if (camera != null) {
+                camera.setSuspended(false);
+            }
+            report(() -> {
+                status.setParking(false);
+                status.addEvent(outcome);
+            });
+            if (!isClosed) {
+                timers.execute(LinkSession.this::sendTelemetry);
+            }
+        }
     }
 
     private final class Events implements LinkListener {
@@ -199,7 +277,22 @@ final class LinkSession {
         public void onController(ControllerInfo controller) {
             report(() -> status.setController(controller));
             if (!controller.active) {
-                driveSafety.forceStopOnNextCheck();
+                wheelSafety.forceStopOnNextCheck();
+                headSafety.forceStopOnNextCheck();
+            }
+        }
+
+        @Override
+        public void onScreenImage(byte[] jpeg) {
+            if (jpeg == null) {
+                report(status::removePicture);
+                return;
+            }
+            Bitmap picture = decodePicture(jpeg);
+            if (picture == null) {
+                report(() -> status.addEvent("The picture could not be read"));
+            } else {
+                report(() -> status.showPicture(picture));
             }
         }
 

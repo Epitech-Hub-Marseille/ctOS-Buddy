@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import android.graphics.Bitmap;
 import com.ctos.buddy.link.ControllerInfo;
 import java.util.Collections;
 import java.util.List;
@@ -31,11 +32,19 @@ final class LinkStatus {
     final String offerFingerprint;
     /** True when the server was entered on the screen and can be forgotten from there. */
     final boolean canChangeServer;
+    /** True while the robot drives back to its base on its own. */
+    final boolean isParking;
+    final boolean isCharging;
+    /** Picture the operator sent, null when there is none. */
+    final Bitmap picture;
+    /** True while the window of the override screen shows the picture instead of the log. */
+    final boolean isPictureSelected;
 
     LinkStatus(Phase phase, String detail, String serverUrl, String deviceName, String deviceId, String fingerprint,
                int batteryPercent, ControllerInfo controller, String controlSince, boolean cameraActive,
                boolean robotReady, List<String> activity, boolean isPairingAllowed, String offerUrl,
-               String offerFingerprint, boolean canChangeServer) {
+               String offerFingerprint, boolean canChangeServer, boolean isParking, boolean isCharging,
+               Bitmap picture, boolean isPictureSelected) {
         this.phase = phase;
         this.detail = detail;
         this.serverUrl = serverUrl;
@@ -52,5 +61,9 @@ final class LinkStatus {
         this.offerUrl = offerUrl;
         this.offerFingerprint = offerFingerprint;
         this.canChangeServer = canChangeServer;
+        this.isParking = isParking;
+        this.isCharging = isCharging;
+        this.picture = picture;
+        this.isPictureSelected = isPictureSelected;
     }
 }
