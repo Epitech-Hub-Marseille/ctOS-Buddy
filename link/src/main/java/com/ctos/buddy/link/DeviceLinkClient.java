@@ -23,7 +23,7 @@ import okio.ByteString;
  * Device side of the encrypted link: handshake, encrypted frames and reconnect with exponential
  * backoff and jitter. Port of DeviceLinkClient in ctos-api-contract/src/link/client.ts.
  */
-public final class DeviceLinkClient {
+public final class DeviceLinkClient implements VideoSender.Link {
     private static final double JITTER_RATIO = 0.3;
     private static final int NORMAL_CLOSE = 1000;
 
@@ -40,6 +40,7 @@ public final class DeviceLinkClient {
     /** One worker keeps direct commands (a 10 Hz drive stream) in the order they arrived. */
     private final ExecutorService commandWorker = Executors.newSingleThreadExecutor();
     private final Random random = new Random();
+    private final ScreenImageAssembler screenImage = new ScreenImageAssembler();
     private final Object sendLock = new Object();
 
     private WebSocket socket;
@@ -89,18 +90,21 @@ public final class DeviceLinkClient {
         return send("telemetry", payload);
     }
 
-    /** One JPEG frame, base64 encoded. Dropped when the link is busy, video must never queue up. */
-    public boolean sendVideoFrame(String jpegBase64) {
-        if (jpegBase64.length() > LinkConstants.VIDEO_MAX_BASE64_CHARS) {
-            return false;
-        }
+    /** Bytes accepted for sending that have not left the robot yet. */
+    @Override
+    public long queuedBytes() {
         synchronized (sendLock) {
-            if (socket != null && socket.queueSize() > LinkConstants.VIDEO_MAX_QUEUED_BYTES) {
-                return false;
-            }
+            return socket != null ? socket.queueSize() : 0;
         }
+    }
+
+    /** Part of an H.264 picture. Use VideoSender, which splits pictures and decides what to drop. */
+    @Override
+    public boolean sendVideoPart(String base64, boolean isKey, boolean isEnd) {
         JsonObject payload = new JsonObject();
-        payload.addProperty("data", jpegBase64);
+        payload.addProperty("data", base64);
+        payload.addProperty("key", isKey);
+        payload.addProperty("end", isEnd);
         return send("video.frame", payload);
     }
 
@@ -211,6 +215,7 @@ public final class DeviceLinkClient {
             channel = null;
             socket = null;
         }
+        screenImage.reset();
         listener.onController(ControllerInfo.none());
         listener.onVideoStop();
         listener.onStateChange(LinkListener.State.CLOSED, detail);
@@ -235,6 +240,13 @@ public final class DeviceLinkClient {
             case "session.controller":
                 listener.onController(parseController(frame.payload));
                 break;
+            case "screen.image":
+                receiveScreenImage(frame.payload);
+                break;
+            case "screen.clear":
+                screenImage.reset();
+                listener.onScreenImage(null);
+                break;
             case "video.start":
                 listener.onVideoStart(parseFrameRate(frame.payload));
                 break;
@@ -252,12 +264,30 @@ public final class DeviceLinkClient {
         report.addProperty("model", ActionDefinitions.MODEL);
         report.add("actions", ActionDefinitions.buddyActions());
         report.add("video", videoSpec());
+        report.add("screen", screenSpec());
         return report;
+    }
+
+    private static JsonObject screenSpec() {
+        JsonObject screen = new JsonObject();
+        screen.addProperty("maxImageBytes", LinkConstants.SCREEN_IMAGE_MAX_BYTES);
+        return screen;
+    }
+
+    private void receiveScreenImage(JsonObject payload) {
+        try {
+            byte[] picture = screenImage.add(payload.get("data").getAsString(), payload.get("end").getAsBoolean());
+            if (picture != null) {
+                listener.onScreenImage(picture);
+            }
+        } catch (IllegalArgumentException error) {
+            listener.onCommandError("screen image", error.getMessage());
+        }
     }
 
     private static JsonObject videoSpec() {
         JsonObject video = new JsonObject();
-        video.addProperty("codec", "jpeg");
+        video.addProperty("codec", "h264");
         video.addProperty("width", LinkConstants.VIDEO_WIDTH);
         video.addProperty("height", LinkConstants.VIDEO_HEIGHT);
         video.addProperty("maxFps", LinkConstants.VIDEO_MAX_FPS);

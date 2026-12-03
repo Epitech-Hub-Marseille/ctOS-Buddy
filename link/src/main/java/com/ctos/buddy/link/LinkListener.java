@@ -18,7 +18,10 @@ public interface LinkListener {
     /** A command failed on the robot. Shown in the activity log of the screen. */
     void onCommandError(String action, String message);
 
-    /** Someone is watching in the console: send frames, this many a second. */
+    /** The operator sent a JPEG for the screen, or null to remove it. */
+    void onScreenImage(byte[] jpeg);
+
+    /** Someone is watching in the console: stream video. Repeated when another watcher joins. */
     void onVideoStart(int framesPerSecond);
 
     /** Nobody is watching any more, or the link dropped. */

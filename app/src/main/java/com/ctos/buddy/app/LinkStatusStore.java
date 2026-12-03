@@ -1,7 +1,9 @@
 package com.ctos.buddy.app;
 
 import com.ctos.buddy.link.ControlActivityLog;
+import android.graphics.Bitmap;
 import com.ctos.buddy.link.ControllerInfo;
+import com.ctos.buddy.link.ScreenContent;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -38,6 +40,9 @@ final class LinkStatusStore {
     private String offerUrl = "";
     private String offerFingerprint = "";
     private boolean canChangeServer;
+    private boolean isParking;
+    private boolean isCharging;
+    private final ScreenContent<Bitmap> screenContent = new ScreenContent<>();
 
     static LinkStatusStore get() {
         return INSTANCE;
@@ -46,7 +51,8 @@ final class LinkStatusStore {
     synchronized LinkStatus current() {
         return new LinkStatus(phase, detail, serverUrl, deviceName, deviceId, fingerprint, batteryPercent,
                 controller, controlSince, cameraActive, robotReady, activity.lines(), isPairingAllowed, offerUrl,
-                offerFingerprint, canChangeServer);
+                offerFingerprint, canChangeServer, isParking, isCharging, screenContent.picture(),
+                screenContent.isPictureSelected());
     }
 
     void addListener(Listener listener) {
@@ -109,13 +115,15 @@ final class LinkStatusStore {
             isPairingAllowed = canChangeServer = cameraActive = false;
             controller = ControllerInfo.none();
             activity.onController(controller);
+            screenContent.onController(controller);
         }
         publish();
     }
 
-    void setBatteryPercent(int percent) {
+    void setBattery(int percent, boolean charging) {
         synchronized (this) {
             batteryPercent = percent;
+            isCharging = charging;
         }
         publish();
     }
@@ -129,6 +137,7 @@ final class LinkStatusStore {
             }
             controller = newController;
             activity.onController(newController);
+            screenContent.onController(newController);
         }
         publish();
     }
@@ -140,10 +149,34 @@ final class LinkStatusStore {
         publish();
     }
 
+    void setParking(boolean parking) {
+        synchronized (this) {
+            isParking = parking;
+        }
+        publish();
+    }
+
     void setRobotReady(boolean ready) {
         synchronized (this) {
             robotReady = ready;
         }
+        publish();
+    }
+
+    void showPicture(Bitmap picture) {
+        if (screenContent.showPicture(picture)) {
+            addEvent("Picture received");
+        }
+    }
+
+    void removePicture() {
+        screenContent.removePicture();
+        publish();
+    }
+
+    /** The person at the robot switches between the picture and the log. */
+    void selectPicture(boolean wantsPicture) {
+        screenContent.select(wantsPicture);
         publish();
     }
 

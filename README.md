@@ -6,12 +6,12 @@ Protocol source of truth: `../ctos-api-contract` (device link, capabilities) and
 
 ## Layout
 
-    link/      Plain Java 8: handshake, secure channel, client, enrollment, drive safety. Tested on any JDK.
-    app/       Android: LinkService, status screen, camera streamer, BuddyRobot (the only Buddy SDK user).
+    link/      Plain Java 8: handshake, secure channel, client, enrollment, command handling, motion safety. Tested on any JDK.
+    app/       Android: LinkService, status screen, camera and H.264 encoder, BuddyRobot (the only Buddy SDK user).
     deploy/    BuddyCore application config, Companion domain, link.json example.
     scripts/   deploy.sh (adb), interop.sh (simulated Buddy against the TypeScript server code), render-brand.sh (logos from the web console).
     tools/     Fixture generator and reference server used by the tests.
-    docs/      Decisions, contract extensions, the SDK guide.
+    docs/      Decisions, SDK capability inventory, screenshots, the SDK guide.
 
 ## Build and test the link module
 
@@ -33,11 +33,11 @@ The fixture holds throw-away test keys only.
 
 ## Try the robot logic on a JVM, without a robot
 
-`scripts/interop.sh` starts a reference server made from the TypeScript contract code and connects a simulated Buddy to it. The simulator uses the real client, command handler, and drive watchdog, with a fake robot and a synthetic camera. The server plays a session: orders (speak, mood, move), an operator taking control, video started and later stopped, a short drive stream and then silence. It passes when:
+`scripts/interop.sh` starts a reference server made from the TypeScript contract code and connects a simulated Buddy to it. The simulator uses the real client, command handler, and motion watchdog, with a fake robot and synthetic video. The server plays a session: orders (speak, mood, move), an operator taking control, video started and later stopped, a short drive stream and then silence. It passes when:
 
 - every order finishes with `succeeded`,
 - the robot receives the drive commands and then stops by itself when the stream ends,
-- video frames are accepted by the contract parser and stop after `video.stop`,
+- split video pictures are accepted by the contract parser, join up again and stop after `video.stop`,
 - telemetry and the capability report are accepted by the contract parser.
 
 The Android classes (service, screen, Buddy SDK calls) are not part of this and need a device.
@@ -71,11 +71,32 @@ Use https in production: it is assumed when no scheme is typed. Plain `http://` 
 
 ## What the robot does
 
-Capabilities match the Buddy simulator in `ctos-server`: `speak`, `set_mood`, `move_to` (orders) and `drive` (live control). If no drive command arrives for 500 ms the robot stops. The override screen follows the server's `session.controller` message. The camera runs only while a console user watches it (`docs/decisions/0002-video.md`).
+| Action | Kind | Effect |
+| --- | --- | --- |
+| `speak` | order | Says a sentence |
+| `set_mood` | order | Sets the BuddyOS mood, visible on the LEDs |
+| `move_to` | order | Turns, then drives a distance |
+| `drive` | live | Wheel speed |
+| `move_head` | order | Turns and tilts the head to an angle |
+| `head` | live | Head speed |
+| `set_leds`, `leds_off` | order | Shoulder and heart LEDs |
+| `set_volume` | order | Speech volume, 0 to 300 % |
+| `return_to_base` | order | Drives to the charging station and parks |
+| `set_autopark` | order | Return by itself when idle and low on battery |
+
+The console can also put a picture in the window of the override screen, and shows the charging state and network readings (`docs/decisions/0007-screen-pictures-and-status.md`).
+| `zoom` | live | Zoom of the video, 1x to 4x |
+| `stop` | live | Stops wheels, head, speech and a return to base |
+
+Parking uses the BuddyOS docking routine and needs the official station (`docs/decisions/0006-return-to-base.md`). Until the robot is parked the camera is off and only `stop` is accepted. Automatic return is on for new installs, below 20 % battery.
+
+If no `drive` or `head` command arrives for 500 ms, what was moving stops. Telemetry carries the parking state, speech volume, head angles, distance sensors, touched zones, charging state and ambient sound level. The override screen follows the server's `session.controller` message. The camera runs only while a console user watches it, as H.264 at 1280x960 and 30 pictures a second (`docs/decisions/0002-video.md`). The console needs https or localhost to decode it.
+
+The neck pad and the zoom buttons live in the console (`ctOS`, device page). The other orders get their forms from the capability report. See `docs/decisions/0005-controls.md`, and `docs/sdk-capabilities.md` for what the robot offers beyond this.
 
 ## Not verified yet
 
-The app builds against BuddySDK 2.4.4. On a robot it has been installed and started: the SDK services connect, and the pairing window replaces the face (`docs/screenshots/robot-pairing.png`, a device capture). It has also paired with a server over plain http and reached the idle screen (`docs/screenshots/robot-online.png`, a device capture). With a console user watching, it captures camera frames and sends them, and shows the REC dot (`docs/screenshots/robot-watched.png`). Commands and drive have not been verified on it.
+The app builds against BuddySDK 2.4.4. On a robot it has been installed and started: the SDK services connect, and the pairing window replaces the face (`docs/screenshots/robot-pairing.png`, a device capture). It has also paired with a server over plain http and reached the idle screen (`docs/screenshots/robot-online.png`, a device capture). With a console user watching, it showed the REC dot (`docs/screenshots/robot-watched.png`, taken with the earlier JPEG video). H.264 video at about 30 pictures a second reaches the console. It reads the head angles and sensors (first values logged at start). The profile screen showed the green charging ring on the station. Commands, driving, head movement, LEDs, volume and zoom have not been verified on it.
 
 Checked against the dex files in `BuddyOS_1.5.0` (BuddyCore, the service APKs and OkBuddyPOC, which embeds an SDK build):
 
@@ -85,4 +106,6 @@ Checked against the dex files in `BuddyOS_1.5.0` (BuddyCore, the service APKs an
 
 Still open:
 
+- A return to base has reached charging, but none has yet been seen to end in "parked" (decision 0006).
+- The direction of the head angles and live head speeds (`docs/decisions/0005-controls.md`). Try small movements first.
 - The unit and sign of the angular speed in `USB.setBuddySpeed(linear, angular, acceleration, rsp)` (live drive). SDK 2.4.4 takes an `IUsbCommadRsp` where the guide prints a `TaskCallback`; the app assumes the guide's rad/s. Check with the wheels off the ground first.

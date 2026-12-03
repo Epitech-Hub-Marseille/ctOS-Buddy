@@ -29,6 +29,21 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <!-- Tabs of the window on the override screen. The whole height of the bar can be tapped. -->
+    <style name="TerminalTab">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:layout_marginEnd">2dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">7.5sp</item>
+    </style>
+
     <!-- Connection window: grey label on the left, white monospace box. -->
     <style name="WindowLabel">
         <item name="android:layout_width">70dp</item>

@@ -2,10 +2,6 @@ package com.ctos.buddy.link;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.security.KeyFactory;
@@ -13,22 +9,19 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.Base64;
-import java.util.Random;
 import java.util.concurrent.atomic.AtomicBoolean;
-import javax.imageio.IIOImage;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageWriteParam;
-import javax.imageio.ImageWriter;
-import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 /**
- * A simulated Buddy for the JVM. It uses the real client, command handler and drive watchdog with a fake robot and a synthetic camera, and checks the whole scenario that
+ * A simulated Buddy for the JVM. It uses the real client, command handler and motion watchdog with a fake robot and synthetic video, and checks the whole scenario that
  * tools/interop-server.mjs plays. Started by scripts/interop.sh.
  * Arguments: url, fixture json, file holding the server public key.
  */
 public final class InteropMain {
     private static final long WAIT_MS = 10_000;
-    private static final int[] QUALITY_STEPS = {55, 40, 28, 18};
+    /** Size of the picture tools/interop-server.mjs sends, larger than one part. */
+    private static final int SCREEN_BYTES = 60_000;
+    private static final int SYNTHETIC_KEY_BYTES = 90_000;
+    private static final int SYNTHETIC_DELTA_BYTES = 5_000;
 
     public static void main(String[] args) throws Exception {
         JsonObject fixture = JsonParser.parseString(new String(Files.readAllBytes(Paths.get(args[1])))).getAsJsonObject();
@@ -38,12 +31,20 @@ public final class InteropMain {
 
         FakeRobot robot = new FakeRobot();
         DriveSafety safety = new DriveSafety();
+        DriveSafety headSafety = new DriveSafety();
         AtomicBoolean ready = new AtomicBoolean(false);
         AtomicBoolean controllerSeen = new AtomicBoolean(false);
         AtomicBoolean cameraRunning = new AtomicBoolean(false);
         DeviceLinkClient[] holder = new DeviceLinkClient[1];
 
         LinkListener listener = new LinkListener() {
+            @Override
+            public void onScreenImage(byte[] jpeg) {
+                if (jpeg != null) {
+                    robot.calls.add("screen:" + jpeg.length);
+                }
+            }
+
             @Override
             public void onStateChange(State state, String detail) {
                 System.out.println("state " + state + (detail != null ? " " + detail : ""));
@@ -83,10 +84,11 @@ public final class InteropMain {
             }
         };
         holder[0] = new DeviceLinkClient(args[0], fixture.get("deviceId").getAsString(), identity, serverKey,
-                new RobotCommandHandler(safety, () -> robot), listener);
-        DriveWatchdog watchdog = new DriveWatchdog(safety, () -> robot, line -> System.out.println(line));
+                new RobotCommandHandler(safety, headSafety, new CameraZoom(), Handlers.park(robot, new AutoParkTest.FakeSettings()), () -> robot), listener);
+        MotionWatchdog watchdog = new MotionWatchdog(safety, headSafety, () -> robot, line -> System.out.println(line));
         watchdog.start();
         holder[0].start();
+        VideoSender video = new VideoSender(holder[0]);
 
         waitFor(ready, "link ready");
         waitFor(controllerSeen, "controller announcement");
@@ -97,8 +99,8 @@ public final class InteropMain {
         holder[0].sendTelemetry(robot.batteryPercent(), metrics);
         while (System.currentTimeMillis() < deadline) {
             if (cameraRunning.get()) {
-                byte[] jpeg = syntheticJpegWithinBudget(frame);
-                holder[0].sendVideoFrame(Base64.getEncoder().encodeToString(jpeg));
+                boolean isKey = frame % 3 == 0;
+                video.send(syntheticPicture(isKey), isKey);
                 frame++;
             }
             Thread.sleep(200);
@@ -108,7 +110,7 @@ public final class InteropMain {
 
         System.out.println("robot calls: " + robot.calls);
         boolean ok = robot.saw("speak:hi") && robot.saw("mood:happy") && robot.saw("move:1.0,90.0")
-                && robot.saw("drive:0.1,0.0") && robot.saw("stop") && frame > 0 && !cameraRunning.get();
+                && robot.saw("drive:0.1,0.0") && robot.saw("stop") && robot.saw("screen:" + SCREEN_BYTES) && frame > 0 && !cameraRunning.get();
         System.out.println(ok ? "simulator ok" : "simulator FAILED");
         System.exit(ok ? 0 : 1);
     }
@@ -124,36 +126,11 @@ public final class InteropMain {
         }
     }
 
-    /** Noisy picture, the worst case for JPEG, shrunk with the same quality steps as the app. */
-    private static byte[] syntheticJpegWithinBudget(long seed) throws Exception {
-        BufferedImage image = new BufferedImage(LinkConstants.VIDEO_WIDTH, LinkConstants.VIDEO_HEIGHT, BufferedImage.TYPE_INT_RGB);
-        Random random = new Random(seed);
-        Graphics2D graphics = image.createGraphics();
-        for (int index = 0; index < 4000; index++) {
-            graphics.setColor(new Color(random.nextInt(0xFFFFFF)));
-            graphics.fillRect(random.nextInt(480), random.nextInt(360), 6, 6);
-        }
-        graphics.dispose();
-        for (int quality : QUALITY_STEPS) {
-            byte[] jpeg = encode(image, quality / 100f);
-            if (jpeg.length <= LinkConstants.VIDEO_MAX_JPEG_BYTES) {
-                return jpeg;
-            }
-        }
-        throw new IllegalStateException("even the lowest quality exceeds the video budget");
-    }
-
-    private static byte[] encode(BufferedImage image, float quality) throws Exception {
-        ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
-        ImageWriteParam param = writer.getDefaultWriteParam();
-        param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-        param.setCompressionQuality(quality);
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        MemoryCacheImageOutputStream output = new MemoryCacheImageOutputStream(bytes);
-        writer.setOutput(output);
-        writer.write(null, new IIOImage(image, null, null), param);
-        output.close();
-        writer.dispose();
-        return bytes.toByteArray();
+    /** Not decodable video: a start code and filler, with key pictures large enough to be split. */
+    private static byte[] syntheticPicture(boolean isKey) {
+        byte[] picture = new byte[isKey ? SYNTHETIC_KEY_BYTES : SYNTHETIC_DELTA_BYTES];
+        picture[3] = 1;
+        picture[4] = (byte) (isKey ? 0x67 : 0x41);
+        return picture;
     }
 }

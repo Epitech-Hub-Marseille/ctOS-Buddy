@@ -1,33 +1,49 @@
 package com.ctos.buddy.link;
 
 /**
- * Safety rules for live drive control. A remote operator can lose the connection mid-move, so the
- * robot must stop by itself when the stream of drive commands stops. Pure logic, the app calls it
- * from a timer and turns a "stop" answer into an emergency stop.
+ * Safety rules for live control of the wheels or the head. A remote operator can lose the connection
+ * mid-move, so the robot must stop by itself when the stream of commands stops. Pure logic, one
+ * instance per thing that moves, and MotionWatchdog turns a "stop" answer into a stop call.
  */
 public final class DriveSafety {
-    /** Console sends drive at about 10 Hz. Three missed commands count as a lost operator. */
+    /** Console sends live control at about 10 Hz. Several missed commands mean a lost operator. */
     public static final long COMMAND_TIMEOUT_MS = 500;
 
-    private long lastDriveAtMs = -1;
+    private long lastCommandAtMs = -1;
     private boolean moving = false;
 
     public static double clamp(double value, double limit) {
-        return Math.max(-limit, Math.min(limit, value));
+        return clamp(value, -limit, limit);
+    }
+
+    public static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     /** Records a drive command. Returns the speeds to apply, already limited to what the contract allows. */
-    public synchronized double[] onDrive(double linear, double angular, long nowMs) {
+    public double[] onDrive(double linear, double angular, long nowMs) {
         double safeLinear = clamp(linear, ActionDefinitions.MAX_LINEAR_SPEED);
         double safeAngular = clamp(angular, ActionDefinitions.MAX_ANGULAR_SPEED);
-        lastDriveAtMs = nowMs;
-        moving = safeLinear != 0 || safeAngular != 0;
+        onCommand(safeLinear != 0 || safeAngular != 0, nowMs);
         return new double[] {safeLinear, safeAngular};
     }
 
-    /** True once, when the robot is moving and no drive command arrived within the timeout. */
+    /** Records a live head command. Returns the speeds to apply. */
+    public double[] onHead(double yawSpeed, double pitchSpeed, long nowMs) {
+        double safeYaw = clamp(yawSpeed, ActionDefinitions.MAX_HEAD_YAW_SPEED);
+        double safePitch = clamp(pitchSpeed, ActionDefinitions.MAX_HEAD_PITCH_SPEED);
+        onCommand(safeYaw != 0 || safePitch != 0, nowMs);
+        return new double[] {safeYaw, safePitch};
+    }
+
+    private synchronized void onCommand(boolean isMoving, long nowMs) {
+        lastCommandAtMs = nowMs;
+        moving = isMoving;
+    }
+
+    /** True once, when the robot is moving and no command arrived within the timeout. */
     public synchronized boolean shouldStop(long nowMs) {
-        if (!moving || nowMs - lastDriveAtMs < COMMAND_TIMEOUT_MS) {
+        if (!moving || nowMs - lastCommandAtMs < COMMAND_TIMEOUT_MS) {
             return false;
         }
         moving = false;
@@ -36,6 +52,6 @@ public final class DriveSafety {
 
     /** The controller left or the link dropped: stop at the next check. */
     public synchronized void forceStopOnNextCheck() {
-        lastDriveAtMs = Long.MIN_VALUE / 2;
+        lastCommandAtMs = Long.MIN_VALUE / 2;
     }
 }

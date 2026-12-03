@@ -20,6 +20,8 @@ const seen = { capabilities: false, telemetry: false, ordersDone: false, video: 
 const FRAMES_BEFORE_STOP = 3;
 const STOP_GRACE_MS = 300;
 const QUIET_CHECK_MS = 800;
+const KEY_PICTURE_BYTES = 90_000;
+const SCREEN_BYTES = 60_000; // more than fits one part
 let frameCount = 0;
 let stopSentAt = 0;
 const succeeded = new Set();
@@ -35,8 +37,15 @@ wss.on("connection", (socket) => {
     socket.send(channel.encrypt(JSON.stringify(frame)));
   };
 
-  const onFrame = (jpeg) => {
-    seen.video = jpeg[0] === 0xff && jpeg[1] === 0xd8;
+  let parts = [];
+  const onFrame = ({ data, key, end }) => {
+    parts.push(Buffer.from(data, "base64"));
+    if (!end) return;
+    const picture = Buffer.concat(parts);
+    parts = [];
+    if (!picture.subarray(0, 4).equals(Buffer.from([0, 0, 0, 1]))) throw new Error("picture without a start code");
+    // Only a key picture is large enough to be split, so this shows the parts were joined.
+    seen.video ||= key === true && picture.length === KEY_PICTURE_BYTES;
     if (stopSentAt && Date.now() - stopSentAt > STOP_GRACE_MS) throw new Error("frame after video.stop");
     if (++frameCount !== FRAMES_BEFORE_STOP) return;
     stopSentAt = Date.now();
@@ -67,14 +76,16 @@ wss.on("connection", (socket) => {
       if (!parsed.ok) throw new Error(parsed.error);
       const message = parsed.message;
       if (message.type === "video.frame") {
-        onFrame(Buffer.from(message.payload.data, "base64"));
+        onFrame(message.payload);
       } else if (message.type === "capabilities.report") {
-        seen.capabilities = message.payload.protocol === "buddy.v1" && message.payload.actions.length === 4
-          && message.payload.video?.codec === "jpeg";
+        seen.capabilities = message.payload.protocol === "buddy.v1" && message.payload.actions.length === 13
+          && message.payload.video?.codec === "h264"
+          && message.payload.screen?.maxImageBytes > 0;
         send("command", { commandId: "c1", action: "speak", params: { text: "hi" }, direct: false });
         send("command", { commandId: "c2", action: "set_mood", params: { mood: "happy" }, direct: false });
         send("command", { commandId: "c3", action: "move_to", params: { forwardM: 1, turnDeg: 90 }, direct: false });
         send("session.controller", { active: true, userName: "Test Operator", role: "operator" });
+        sendScreenImage(send);
         send("video.start", { fps: 5 });
         // A short drive stream, then silence: the robot must stop by itself.
         let ticks = 0;
@@ -95,6 +106,12 @@ wss.on("connection", (socket) => {
     }
   });
 });
+
+function sendScreenImage(send) {
+  const picture = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(SCREEN_BYTES - 3)]).toString("base64");
+  send("screen.image", { data: picture.slice(0, link.MAX_SCREEN_IMAGE_PART_CHARS), end: false });
+  send("screen.image", { data: picture.slice(link.MAX_SCREEN_IMAGE_PART_CHARS), end: true });
+}
 
 function finish() {
   if (Object.values(seen).every(Boolean)) {

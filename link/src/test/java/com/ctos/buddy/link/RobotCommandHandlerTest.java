@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +30,7 @@ class RobotCommandHandlerTest {
     @BeforeEach
     void setUp() {
         robot = new FakeRobot();
-        handler = new RobotCommandHandler(new DriveSafety(), () -> robot);
+        handler = handlerFor(() -> robot);
     }
 
     private static CommandRequest order(String action, String key, Object value) {
@@ -81,7 +82,7 @@ class RobotCommandHandlerTest {
 
     @Test
     void orders_fail_with_a_clear_message_when_no_robot_is_available() throws Exception {
-        RobotCommandHandler noRobot = new RobotCommandHandler(new DriveSafety(), () -> null);
+        RobotCommandHandler noRobot = handlerFor(() -> null);
 
         noRobot.onCommand(order("speak", "text", "hi"), completion);
 
@@ -90,7 +91,7 @@ class RobotCommandHandlerTest {
 
     @Test
     void direct_commands_are_dropped_silently_when_no_robot_is_available() throws Exception {
-        RobotCommandHandler noRobot = new RobotCommandHandler(new DriveSafety(), () -> null);
+        RobotCommandHandler noRobot = handlerFor(() -> null);
 
         noRobot.onCommand(new CommandRequest("c3", "drive", new JsonObject(), true), completion);
 
@@ -106,15 +107,14 @@ class RobotCommandHandlerTest {
 
     @Test
     void watchdog_stops_the_robot_after_the_drive_stream_ends() throws Exception {
-        DriveSafety safety = new DriveSafety();
-        RobotCommandHandler driving = new RobotCommandHandler(safety, () -> robot);
-        DriveWatchdog watchdog = new DriveWatchdog(safety, () -> robot, line -> { });
+        DriveSafety wheels = new DriveSafety();
+        DriveSafety head = new DriveSafety();
+        RobotCommandHandler driving = new RobotCommandHandler(wheels, head, new CameraZoom(),
+                Handlers.park(robot, new AutoParkTest.FakeSettings()), () -> robot);
+        MotionWatchdog watchdog = new MotionWatchdog(wheels, head, () -> robot, line -> { });
         watchdog.start();
         try {
-            JsonObject params = new JsonObject();
-            params.addProperty("linear", 0.3);
-            params.addProperty("angular", 0);
-            driving.onCommand(new CommandRequest("c4", "drive", params, true), completion);
+            driving.onCommand(live("drive", "linear", 0.3, "angular", 0), completion);
 
             long deadline = System.currentTimeMillis() + 2_000;
             while (!robot.saw("stop") && System.currentTimeMillis() < deadline) {
@@ -125,5 +125,17 @@ class RobotCommandHandlerTest {
         }
 
         assertTrue(robot.saw("stop"));
+    }
+
+    private static RobotCommandHandler handlerFor(Supplier<RobotActions> robot) {
+        return new RobotCommandHandler(new DriveSafety(), new DriveSafety(), new CameraZoom(),
+                Handlers.park(new FakeRobot(), new AutoParkTest.FakeSettings()), robot);
+    }
+
+    private static CommandRequest live(String action, String first, double firstValue, String second, double secondValue) {
+        JsonObject params = new JsonObject();
+        params.addProperty(first, firstValue);
+        params.addProperty(second, secondValue);
+        return new CommandRequest("d1", action, params, true);
     }
 }

@@ -3,12 +3,18 @@
     package="com.ctos.buddy">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Docking finds the station over Bluetooth, which may be switched off. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <!-- Only what the app uses, as the guide asks. VISION is needed for the camera frames. -->
     <uses-permission android:name="com.bfr.buddy.resource.SPEECH" />
     <uses-permission android:name="com.bfr.buddy.resource.WHEELS" />
+    <uses-permission android:name="com.bfr.buddy.resource.HEAD" />
     <uses-permission android:name="com.bfr.buddy.resource.FACE" />
     <uses-permission android:name="com.bfr.buddy.resource.LEDS" />
     <uses-permission android:name="com.bfr.buddy.resource.SENSOR_MODULE" />

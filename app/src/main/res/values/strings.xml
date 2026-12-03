@@ -29,6 +29,7 @@
     <string name="powered_by">POWERED BY</string>
 
     <string name="system_bar">BATTERY %1$s</string>
+    <string name="system_bar_charging">BATTERY %1$s CHARGING</string>
     <string name="label_name">NAME</string>
     <string name="label_device">DEVICE ID</string>
     <string name="label_model">MODEL</string>
@@ -38,7 +39,9 @@
     <string name="robot_ready">Ready to take commands</string>
     <string name="robot_not_ready">Not ready, commands are refused</string>
     <string name="battery_title">BATTERY\nLEVEL</string>
+    <string name="battery_charging">BATTERY\nCHARGING</string>
     <string name="link_watched">LINK ENCRYPTED. THE CAMERA IS BEING WATCHED FROM THE CONSOLE.</string>
+    <string name="link_parking">RETURNING TO BASE. THE ROBOT IS MOVING ON ITS OWN.</string>
     <string name="link_secured">LINK ENCRYPTED. NOBODY IS CONTROLLING THIS ROBOT.</string>
 
     <string name="override_title">REMOTE OVERRIDE</string>
@@ -46,5 +49,7 @@
     <string name="label_role">ROLE</string>
     <string name="label_since">SINCE</string>
     <string name="terminal_tab">override.log   ×</string>
+    <string name="picture_tab">image.jpg   ×</string>
+    <string name="picture_description">Picture sent by the operator</string>
     <string name="recording">REC</string>
 </resources>
