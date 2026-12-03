@@ -1,6 +1,6 @@
 package com.ctos.buddy.app;
 
-import android.graphics.Bitmap;
+import android.graphics.drawable.Drawable;
 import com.ctos.buddy.link.ControllerInfo;
 import com.ctos.buddy.link.people.EnrolmentProgress;
 import com.ctos.buddy.link.people.EnrolmentRequest;
@@ -40,7 +40,7 @@ final class LinkStatus {
     final boolean isParking;
     final boolean isCharging;
     /** Picture the operator sent, null when there is none. */
-    final Bitmap picture;
+    final Drawable picture;
     /** True while the window of the override screen shows the picture instead of the log. */
     final boolean isPictureSelected;
     final PhoneStatus phone;
@@ -57,7 +57,7 @@ final class LinkStatus {
                int batteryPercent, ControllerInfo controller, String controlSince, boolean cameraActive,
                boolean robotReady, List<String> activity, boolean isPairingAllowed, String offerUrl,
                String offerFingerprint, boolean canChangeServer, boolean isParking, boolean isCharging,
-               Bitmap picture, boolean isPictureSelected, boolean microphoneActive, PhoneStatus phone,
+               Drawable picture, boolean isPictureSelected, boolean microphoneActive, PhoneStatus phone,
                EnrolmentRequest enrolment, EnrolmentProgress progress, FacePreview facePreview,
                RecognitionFrame recognition) {
         this.phase = phase;

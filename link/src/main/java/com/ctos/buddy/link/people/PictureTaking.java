@@ -1,5 +1,8 @@
 package com.ctos.buddy.link.people;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Takes several pictures of one face, from the front and from slightly different angles. The
  * recogniser compares a face with every saved picture and keeps the closest, so each angle saved is
@@ -36,6 +39,7 @@ public final class PictureTaking {
 
     private final FaceCamera camera;
     private final FaceDatabase.Guide guide;
+    private final List<byte[]> samples = new ArrayList<>();
     private String lastProblem = FaceFraming.NOBODY.advice();
 
     public PictureTaking(FaceCamera camera, FaceDatabase.Guide guide) {
@@ -59,7 +63,7 @@ public final class PictureTaking {
             throw new FaceException("Only " + taken + " of " + poses.length + " pictures could be taken. " + lastProblem);
         }
         guide.show(EnrolmentProgress.Step.SAVE, "Saving " + taken + " pictures of your face", 0);
-        return new LearnedFace(photo);
+        return new LearnedFace(photo, samples);
     }
 
     /** Waits for a good front picture, photographs it and saves it. */
@@ -103,10 +107,18 @@ public final class PictureTaking {
     private boolean trySave(String label) throws FaceException {
         try {
             camera.save(label);
+            keepSample();
             return true;
         } catch (FaceException refused) {
             lastProblem = refused.getMessage();
             return false;
+        }
+    }
+
+    private void keepSample() {
+        byte[] picture = camera.wholePicture();
+        if (picture != null) {
+            samples.add(picture);
         }
     }
 

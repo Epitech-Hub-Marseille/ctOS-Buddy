@@ -122,10 +122,11 @@
   const recording = `<div class="rec"><i></i>REC + MIC</div>`;
 
   const znos = (place) => `<img src="${brand}ctznos_wordmark.png" width="300" height="84" alt="ctZNOS" style="position:absolute;${place};left:490px">`;
-  const consent = `<div class="consent">${znos("top:60px")}<div><h1>Enrolment, step 1 of 4: your consent</h1><h2>Camille Martin asks to enrol Ada Martin (normal)</h2>
+  const consent = `<div class="consent">${znos("top:28px")}<div><h1>Enrolment, step 1 of 4: your consent</h1><h2>Camille Martin asks to enrol Ada Martin (normal)</h2>
     <p>If you accept, the camera picture appears here and several pictures of your face are taken, from the front and slightly from the sides.</p><ul>
-    <li>This robot keeps face signatures to recognise you, to show your name and role beside your face on its screen and to operators, to tell them that it sees you, and to follow you when an operator asks it to.</li>
-    <li>The ctOS server keeps your name, role and a photo, which operators and administrators can see.</li>
+    <li>This robot and the ctOS server keep face signatures to recognise you, to show your name and role beside your face on its screen and to operators, to tell them that it sees you, and to follow you when an operator asks it to.</li>
+    <li>While the robot recognises or follows, it sends what its camera sees to the ctOS server, which does not keep these pictures.</li>
+    <li>The ctOS server also keeps your name, role and a photo, which operators and administrators can see.</li>
     <li>Everything is deleted after 12 months, or sooner if you ask an administrator.</li>
     <li>Other apps on this robot that use its camera can read the robot's face database.</li></ul><p>You do not have to accept.</p>
     <div class="buttons"><span class="button">Decline</span><span class="button">Accept</span></div></div></div>`;

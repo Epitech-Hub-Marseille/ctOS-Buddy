@@ -34,11 +34,6 @@ final class Scene {
     }
 
     static Surroundings clear() {
-        return ahead(0);
-    }
-
-    /** Something straight ahead at this distance, 0 for nothing. */
-    static Surroundings ahead(int millimeters) {
-        return new Surroundings(new int[] {0, millimeters, 0, 0, 0}, floor(FLOOR), false);
+        return new Surroundings(floor(FLOOR), false);
     }
 }

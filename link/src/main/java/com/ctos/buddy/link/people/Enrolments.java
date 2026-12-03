@@ -1,6 +1,7 @@
 package com.ctos.buddy.link.people;
 
 import java.util.Base64;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
@@ -24,6 +25,9 @@ public final class Enrolments {
 
         /** The steps of an accepted enrolment to put on the screen, or null to take them away. */
         void onProgress(EnrolmentProgress progress);
+
+        /** Whole camera pictures of a face just saved, only for a person who was told the server learns it. */
+        void onSamples(String personId, List<byte[]> pictures);
 
         /** @param photo base64 JPEG when accepted, otherwise null */
         void onAnswer(String personId, String outcome, String photo, String message);
@@ -170,6 +174,10 @@ public final class Enrolments {
         }
         String photo = Base64.getEncoder().encodeToString(face.photo);
         show(current(request).done());
+        if (request.isServerRecognised) {
+            // Before the answer: the server keeps what it learned once it hears that the person accepted.
+            listener.onSamples(request.personId, face.samples);
+        }
         listener.onAnswer(request.personId, ACCEPTED, photo.length() <= MAX_PHOTO_CHARS ? photo : null, leftOver);
     }
 

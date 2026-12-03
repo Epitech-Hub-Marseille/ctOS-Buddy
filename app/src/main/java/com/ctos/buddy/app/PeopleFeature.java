@@ -5,6 +5,7 @@ import android.util.Log;
 import com.ctos.buddy.link.CommandHandler;
 import com.ctos.buddy.link.ControllerInfo;
 import com.ctos.buddy.link.DriveSafety;
+import com.ctos.buddy.link.people.CentralFaces;
 import com.ctos.buddy.link.people.EnrolmentRequest;
 import com.ctos.buddy.link.people.Enrolments;
 import com.ctos.buddy.link.people.FaceDatabase;
@@ -37,18 +38,21 @@ final class PeopleFeature {
     private final Enrolments enrolments;
     private final RecognitionMode recognition = new RecognitionMode(new RecognitionRuns());
     private final LiveRecognition live;
+    private final CentralFaces central;
     private final RobotSounds sounds;
     private final Following following;
     private volatile String supervisor;
     private int checksUntilCleanUp;
 
     /** @param camera the video stream that shares the camera, null before the link exists */
-    PeopleFeature(Context context, Supplier<CameraStreamer> camera, DriveSafety wheels, Enrolments.Listener answers) {
+    PeopleFeature(Context context, Supplier<CameraStreamer> camera, DriveSafety wheels, CentralFaces central,
+                  Enrolments.Listener answers) {
         this.camera = camera;
+        this.central = central;
         sounds = RobotSounds.get(context);
         registry = new PeopleRegistry(new SavedPeople(context), System::currentTimeMillis);
         following = new Following(registry, wheels, sounds);
-        live = new LiveRecognition(registry, following.follow);
+        live = new LiveRecognition(registry, following.follow, central);
         enrolments = new Enrolments(registry, this::availableFaces, worker, answers);
     }
 
@@ -253,7 +257,7 @@ final class PeopleFeature {
 
     private FaceDatabase availableFaces() {
         boolean isUsable = RobotHost.current() != null && !status.current().isParking && camera.get() != null;
-        return isUsable ? new WithCamera(new BuddyFaces(status::setFacePreview), camera.get()) : null;
+        return isUsable ? new WithCamera(new BuddyFaces(central, status::setFacePreview), camera.get()) : null;
     }
 
     private final class RecognitionRuns implements RecognitionMode.Listener {

@@ -26,6 +26,8 @@ final class AnnotatedVideo implements AutoCloseable {
     private final BooleanSupplier isKeyPictureAsked;
     private boolean isKeyPictureNeeded;
     private long keyAskedAt;
+    private int sent;
+    private int dropped;
 
     AnnotatedVideo(FaceOverlay overlay, VideoSender sender, BooleanSupplier isKeyPictureAsked) throws IOException {
         this.overlay = overlay;
@@ -49,6 +51,14 @@ final class AnnotatedVideo implements AutoCloseable {
         }
     }
 
+    /** What reached the link since the last call, to see over adb whether the console gets a live view. */
+    String takeCounts() {
+        String counts = sent + " sent to the console, " + dropped + " dropped";
+        sent = 0;
+        dropped = 0;
+        return counts;
+    }
+
     private void draw(RecognitionFrame frame) {
         Surface surface = encoder.input();
         Canvas canvas = surface.lockHardwareCanvas();
@@ -61,7 +71,13 @@ final class AnnotatedVideo implements AutoCloseable {
     }
 
     private void forward(byte[] accessUnit, boolean isKey) {
-        if (sender.send(accessUnit, isKey) == VideoSender.Outcome.BACKLOGGED) {
+        VideoSender.Outcome outcome = sender.send(accessUnit, isKey);
+        if (outcome == VideoSender.Outcome.SENT) {
+            sent++;
+        } else {
+            dropped++;
+        }
+        if (outcome == VideoSender.Outcome.BACKLOGGED) {
             isKeyPictureNeeded = true;
         }
     }

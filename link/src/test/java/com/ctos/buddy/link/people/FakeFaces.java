@@ -32,7 +32,7 @@ final class FakeFaces implements FaceDatabase {
         if (problem != null) {
             throw new FaceException(problem);
         }
-        return new LearnedFace("face".getBytes(StandardCharsets.UTF_8));
+        return new LearnedFace("face".getBytes(StandardCharsets.UTF_8), List.of(new byte[] {1}, new byte[] {2}));
     }
 
     @Override

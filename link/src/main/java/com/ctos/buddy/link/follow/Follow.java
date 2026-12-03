@@ -10,8 +10,9 @@ import java.util.function.Supplier;
 
 /**
  * The robot following one enrolled person, only while the operator who asked for it supervises. It
- * ends when the console stops saying it is there, when the person is lost, on anything the sensors
- * see as danger, when the battery runs low and after LIMIT_MS. An ended run never starts again by
+ * ends when the console stops saying it is there, when the person is lost, when the floor under the
+ * robot changes, on a touch on its head, when the battery runs low and after LIMIT_MS. It does not
+ * stop for obstacles, see decision 0011. An ended run never starts again by
  * itself: late messages of the console are ignored.
  *
  * <p>Pure logic: the caller supplies the clock. observe() brings what the camera saw, tick() has to be
@@ -29,13 +30,6 @@ public final class Follow {
     /** An older picture is not driven on. */
     static final long PICTURE_MAX_AGE_MS = 1_000;
     public static final int MIN_BATTERY_PERCENT = 25;
-    /** Closer than this ahead the robot does not drive forward. */
-    static final int HOLD_DISTANCE_MM = 700;
-    /** Closer than this ahead following ends. */
-    static final int DANGER_DISTANCE_MM = 350;
-    /** Something ahead for this long while the person is further away is in the way. */
-    static final long BLOCKED_MS = 5_000;
-    private static final double BEYOND_OBSTACLE_METERS = 1.8;
     private static final double HEAD_PITCH_DEGREES = 20;
 
     public interface Listener {
@@ -80,15 +74,12 @@ public final class Follow {
             return refusal;
         }
         Surroundings around = hardware.surroundings();
-        if (around == null || around.frontMm == null) {
-            return "The distance sensors cannot be read";
+        if (around == null) {
+            return "The sensors cannot be read";
         }
         FloorGuard floor = FloorGuard.startingOn(around.floor);
         if (floor == null) {
             return "The floor sensors give no reading, the robot could not notice a drop";
-        }
-        if (around.closestAheadMm() < DANGER_DISTANCE_MM) {
-            return tooClose(around.closestAheadMm());
         }
         run = new Run(personId, name, session, floor, now);
         lastEnding = "";
@@ -147,7 +138,7 @@ public final class Follow {
             stop(ending);
             return;
         }
-        move(hardware, around, now);
+        move(hardware, now);
     }
 
     public synchronized boolean isActive() {
@@ -204,33 +195,18 @@ public final class Follow {
         if (battery != null) {
             return battery;
         }
-        String danger = dangerFor(around, now);
+        String danger = dangerFor(around);
         return danger != null ? danger : lossFor(now);
     }
 
-    private String dangerFor(Surroundings around, long now) {
-        if (around == null || around.frontMm == null) {
-            return "The distance sensors stopped answering";
+    private String dangerFor(Surroundings around) {
+        if (around == null) {
+            return "The sensors stopped answering";
         }
         if (around.isHeadTouched) {
             return "Stopped by a touch on the head";
         }
-        if (!run.floor.isStillFloor(around.floor)) {
-            return "The floor sensors see a change, there may be a drop";
-        }
-        int ahead = around.closestAheadMm();
-        if (ahead < DANGER_DISTANCE_MM) {
-            return tooClose(ahead);
-        }
-        boolean isInTheWay = ahead < HOLD_DISTANCE_MM && run.target != null
-                && run.target.distanceMeters > BEYOND_OBSTACLE_METERS;
-        run.blockedSince = !isInTheWay ? 0 : run.blockedSince != 0 ? run.blockedSince : now;
-        return isInTheWay && now - run.blockedSince >= BLOCKED_MS ? "Something is in the way" : null;
-    }
-
-    /** With the reading, so that a sensor which always sees something can be told from a real obstacle. */
-    private static String tooClose(int millimeters) {
-        return "Something is too close in front, " + millimeters / 10 + " cm";
+        return run.floor.isStillFloor(around.floor) ? null : "The floor sensors see a change, there may be a drop";
     }
 
     private String lossFor(long now) {
@@ -240,16 +216,14 @@ public final class Follow {
         return now - run.seenAt >= LOST_MS ? "Lost sight of " + run.name : null;
     }
 
-    private void move(FollowHardware hardware, Surroundings around, long now) {
+    private void move(FollowHardware hardware, long now) {
         double linear = 0;
         double angular = 0;
         if (run.target != null && now - run.pictureAt <= PICTURE_MAX_AGE_MS) {
             // The picture is older than this moment: what was turned since then is already done.
             double bearing = run.target.bearingDegrees + run.turnedDegrees;
             angular = Steering.angular(bearing);
-            if (around.closestAheadMm() >= HOLD_DISTANCE_MM) {
-                linear = Steering.linear(bearing, run.target.distanceMeters);
-            }
+            linear = Steering.linear(bearing, run.target.distanceMeters);
         }
         double seconds = Math.min(now - run.movedAt, DriveSafety.COMMAND_TIMEOUT_MS) / 1000.0;
         run.turnedDegrees += Math.toDegrees(run.angular * seconds);
@@ -270,7 +244,6 @@ public final class Follow {
         private long seenAt;
         private long pictureAt;
         private long movedAt;
-        private long blockedSince;
         private double angular;
         private double turnedDegrees;
         private Target target;

@@ -43,6 +43,11 @@ class PictureTakingTest {
         }
 
         @Override
+        public byte[] wholePicture() {
+            return new byte[] {(byte) saved};
+        }
+
+        @Override
         public void pause(long milliseconds) {
             time += milliseconds;
         }
@@ -66,6 +71,15 @@ class PictureTakingTest {
         assertEquals(PictureTaking.Pose.values().length, camera.saved);
         assertTrue(instructions.contains("Picture 2 of 6: Turn your head a little to your left"), instructions.toString());
         assertTrue(instructions.contains("Picture 3 of 6: Turn your head a little to your right"), instructions.toString());
+    }
+
+    @Test
+    void keeps_a_whole_picture_of_every_saved_one() throws FaceException {
+        FakeCamera camera = new FakeCamera(time -> FaceFraming.GOOD);
+
+        LearnedFace face = take(camera);
+
+        assertEquals(camera.saved, face.samples.size());
     }
 
     @Test

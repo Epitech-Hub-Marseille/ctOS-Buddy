@@ -159,45 +159,12 @@ class FollowTest {
     }
 
     @Test
-    void waits_in_front_of_something_close() {
-        start();
-        robot.surroundings = Scene.ahead(Follow.HOLD_DISTANCE_MM - 1);
-
-        supervise(1_000, this::seeAda);
-
-        assertEquals(0, robot.linear);
-        assertTrue(follow.isActive());
-    }
-
-    @Test
-    void ends_when_something_stays_in_the_way_of_a_person_further_off() {
-        start();
-        robot.surroundings = Scene.ahead(Follow.HOLD_DISTANCE_MM - 1);
-
-        supervise(Follow.BLOCKED_MS + 2_000, this::seeAda);
-
-        assertEquals("Something is in the way", ending());
-    }
-
-    @Test
-    void ends_at_once_when_something_is_too_close() {
-        start();
-        supervise(1_000, this::seeAda);
-
-        robot.surroundings = Scene.ahead(Follow.DANGER_DISTANCE_MM - 1);
-        follow.tick(now);
-
-        assertEquals("Something is too close in front, 34 cm", ending());
-        assertEquals(1, robot.stops);
-    }
-
-    @Test
     void ends_when_a_floor_sensor_sees_something_else() {
         start();
         FloorReading[] floor = Scene.floor(100);
         floor[3] = new FloorReading(400, false, false);
 
-        robot.surroundings = new Surroundings(new int[5], floor, false);
+        robot.surroundings = new Surroundings(floor, false);
         follow.tick(now);
 
         assertEquals("The floor sensors see a change, there may be a drop", ending());
@@ -205,7 +172,7 @@ class FollowTest {
 
     @Test
     void does_not_start_without_floor_readings() {
-        robot.surroundings = new Surroundings(new int[5], Scene.floor(0), false);
+        robot.surroundings = new Surroundings(Scene.floor(0), false);
 
         assertNotNull(follow.start(ADA, SESSION, now));
         assertFalse(follow.isActive());
@@ -215,7 +182,7 @@ class FollowTest {
     void ends_on_a_touch_on_the_head() {
         start();
 
-        robot.surroundings = new Surroundings(new int[5], Scene.floor(100), true);
+        robot.surroundings = new Surroundings(Scene.floor(100), true);
         follow.tick(now);
 
         assertEquals("Stopped by a touch on the head", ending());

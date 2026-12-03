@@ -9,6 +9,7 @@ import com.bfr.buddy.vision.shared.Detections;
 import com.bfr.buddy.vision.shared.FaceRecognition;
 import com.bfr.buddy.vision.shared.IVisionRsp;
 import com.bfr.buddysdk.BuddySDK;
+import com.ctos.buddy.link.people.CentralFaces;
 import com.ctos.buddy.link.people.EnrolmentProgress;
 import com.ctos.buddy.link.people.FaceBox;
 import com.ctos.buddy.link.people.FaceCamera;
@@ -53,19 +54,30 @@ final class BuddyFaces implements FaceDatabase {
     private static final int PICTURE_HEIGHT = 768;
     private static final int PHOTO_SIDE = 240;
     private static final int PHOTO_QUALITY = 80;
+    /** These pictures share the link with the video, which is dropped when the link falls behind. */
+    private static final int SENT_QUALITY = 60;
     /** The database BuddyOS keeps, and the copy it writes before every change. */
     private static final String DATABASE = "identities/identities.bin";
     private static final String DATABASE_BACKUP = "identities/identities.bin_bkp";
 
+    private final CentralFaces central;
     private final Consumer<FacePreview> viewfinder;
+    private Boolean wasServerLast;
 
+    /** For reading and removing saved faces only, nothing is sent anywhere. */
     BuddyFaces() {
-        this(preview -> {
+        this(null);
+    }
+
+    /** @param central recognition by the server, null to recognise on the robot only */
+    BuddyFaces(CentralFaces central) {
+        this(central, preview -> {
         });
     }
 
     /** @param viewfinder shows the camera picture while a face is being taken, and null afterwards */
-    BuddyFaces(Consumer<FacePreview> viewfinder) {
+    BuddyFaces(CentralFaces central, Consumer<FacePreview> viewfinder) {
+        this.central = central;
         this.viewfinder = viewfinder;
     }
 
@@ -103,11 +115,45 @@ final class BuddyFaces implements FaceDatabase {
     }
 
     /**
-     * Every face in front of the camera now. The camera must be started.
+     * Every face in front of the camera now, from the server when it answers and from the robot
+     * otherwise. The camera must be started.
      *
-     * @param isToCompare which faces to compare with the saved ones, the others are only located
+     * @param isToCompare which faces the robot compares with the saved ones, the others are only
+     *     located. The server compares every face.
      */
     List<FaceObservation> observe(Predicate<FaceBox> isToCompare) throws FaceException {
+        List<FaceObservation> fromServer = observeOnServer();
+        noteRecogniser(fromServer != null);
+        return fromServer != null ? fromServer : observeOnRobot(isToCompare);
+    }
+
+    private List<FaceObservation> observeOnServer() throws FaceException {
+        if (central == null || !central.isAvailable()) {
+            return null;
+        }
+        byte[] picture = wholeJpeg();
+        return picture != null ? central.look(picture) : null;
+    }
+
+    private void noteRecogniser(boolean isServer) {
+        if (wasServerLast == null || wasServerLast != isServer) {
+            Log.i(TAG, isServer ? "recognising on the server" : "recognising on the robot");
+            wasServerLast = isServer;
+        }
+    }
+
+    /** Null when the camera gives no picture. */
+    private static byte[] wholeJpeg() {
+        Bitmap picture = BuddySDK.Vision.getGrandAngleFrame();
+        if (picture == null) {
+            return null;
+        }
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        picture.compress(Bitmap.CompressFormat.JPEG, SENT_QUALITY, jpeg);
+        return jpeg.toByteArray();
+    }
+
+    private List<FaceObservation> observeOnRobot(Predicate<FaceBox> isToCompare) throws FaceException {
         Detections faces = detect();
         List<FaceObservation> seen = new ArrayList<>();
         try {
@@ -268,6 +314,11 @@ final class BuddyFaces implements FaceDatabase {
         @Override
         public void save(String label) throws FaceException {
             awaitAnswer("Saving the face", answer -> BuddySDK.Vision.saveFace(seen, 0, label, answer));
+        }
+
+        @Override
+        public byte[] wholePicture() {
+            return wholeJpeg();
         }
 
         @Override

@@ -3,6 +3,7 @@ package com.ctos.buddy.app;
 import android.os.SystemClock;
 import android.util.Log;
 import com.ctos.buddy.link.follow.Follow;
+import com.ctos.buddy.link.people.CentralFaces;
 import com.ctos.buddy.link.people.FaceBox;
 import com.ctos.buddy.link.people.FaceException;
 import com.ctos.buddy.link.people.FaceObservation;
@@ -18,8 +19,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 /**
- * One run of the recognition view. Comparing a face takes the vision service a good part of a
- * second, so faces are located and compared on this thread while PictureStream keeps the picture
+ * One run of the recognition view. A look takes the vision service of the robot a good part of a
+ * second when the server does not recognise for it, so faces are located and compared on this thread while PictureStream keeps the picture
  * moving with the latest names. The caller must hold the camera.
  */
 final class LiveRecognition {
@@ -33,12 +34,14 @@ final class LiveRecognition {
     private final PeopleRegistry registry;
     private final AtomicReference<List<FaceTag>> tags = new AtomicReference<>(Collections.emptyList());
     private final Follow follow;
+    private final CentralFaces central;
     private long scoresLoggedAt;
     private long followLoggedAt;
 
-    LiveRecognition(PeopleRegistry registry, Follow follow) {
+    LiveRecognition(PeopleRegistry registry, Follow follow, CentralFaces central) {
         this.registry = registry;
         this.follow = follow;
+        this.central = central;
     }
 
     /** The faces as last seen, for an operator who asks who is there. */
@@ -48,7 +51,7 @@ final class LiveRecognition {
 
     /** Returns when the view is no longer wanted, or the app left the screen. */
     void run(CameraStreamer stream, String operator, BooleanSupplier isWanted) throws FaceException {
-        BuddyFaces faces = new BuddyFaces();
+        BuddyFaces faces = new BuddyFaces(central);
         faces.startCamera();
         BooleanSupplier isRunning = () -> isWanted.getAsBoolean() && RobotHost.current() != null;
         PictureStream pictures = new PictureStream(stream, operator, tags, follow, isRunning);

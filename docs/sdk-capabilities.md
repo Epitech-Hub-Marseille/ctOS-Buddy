@@ -1,6 +1,6 @@
 # What the Buddy can do, and what ctOS uses of it
 
-Sources: the classes in BuddySDK 2.4.4, the user guide 2.4, and one robot read over adb (December 2026). "In ctOS" means reachable from the web console. Nothing that moves the robot has been tried on hardware yet.
+Sources: the classes in BuddySDK 2.4.4, the user guide 2.4, and one robot read over adb (December 2026). "In ctOS" means reachable from the web console. How the robot moves on these calls has not been checked systematically.
 
 ## The robot
 
@@ -48,7 +48,7 @@ Three LEDs: right shoulder (0), left shoulder (1), heart (2).
 | Sensor | SDK (`BuddySDK.Sensors`) | In ctOS |
 | --- | --- | --- |
 | 4 time-of-flight, front (3) and back, up to 1300 mm, 0 means nothing in range | `TofSensors()`, distance and error | Telemetry, in mm |
-| 2 ultrasound, front, up to 800 mm | `USSensors()`, distance and amplitude | Telemetry, distance only |
+| 2 ultrasound, front, up to 800 mm | `USSensors()`, distance and amplitude | Telemetry, distance only. The left one of the robot read reports 111 mm with nothing there. Following does not use these or the front light sensors, decision 0011 |
 | Touch: torso, both shoulders, head top, left and right | `BodyTouchSensors()`, `HeadTouchSensors()`, touched and proximity | Telemetry, touched zones |
 | Microphone array | `Microphone()`: ambient level, direction of a sound, "OK Buddy" score | Telemetry, ambient level only |
 | Battery | `Battery()`: level, charging | Telemetry |
@@ -67,10 +67,10 @@ Telemetry is a sample at a fixed interval. A short touch between two samples is 
 | No zoom call exists | `zoom`, a crop on the sensor, 1x to 4x |
 | `startCamera`, `stopCamera` | Borrow the wide camera while someone watches |
 | `getStatus` | Not used |
-| `detectFace` | Enrolment, `identify_people` and the recognition view |
+| `detectFace` | Enrolment, and `identify_people` and the recognition view when the server does not recognise |
 | `detectPerson` | Following, decision 0011 |
 | Visual tracking, motion detection, colour detection | Not used |
-| `saveFace`, `recognizeFace`, `removeFace`, `getSavedNames` | Consenting people only, decision 0009 |
+| `saveFace`, `recognizeFace`, `removeFace`, `getSavedNames` | Consenting people only, decisions 0009 and 0013 |
 | QR codes and ArUco markers, with pose estimation | Not used |
 | `getCVResultFrame` (picture with the detections drawn) | Not used |
 

@@ -2,6 +2,7 @@ package com.ctos.buddy.link;
 
 import com.ctos.buddy.link.people.EnrolmentRequest;
 import com.ctos.buddy.link.people.Enrolments;
+import com.ctos.buddy.link.people.FaceObservation;
 import com.ctos.buddy.link.people.Person;
 import com.ctos.buddy.link.phone.PhoneAccount;
 import com.google.gson.JsonObject;
@@ -30,6 +31,10 @@ public final class InteropMain {
     private static final int CLIP_BYTES = 64_000;
     private static final int SYNTHETIC_KEY_BYTES = 90_000;
     private static final int SYNTHETIC_DELTA_BYTES = 5_000;
+
+    private static final int LOOK_REF = 1;
+    /** Larger than one part, tools/interop-server.mjs expects the same. */
+    private static final int FACE_BYTES = 90_000;
 
     public static void main(String[] args) throws Exception {
         JsonObject fixture = JsonParser.parseString(new String(Files.readAllBytes(Paths.get(args[1])))).getAsJsonObject();
@@ -114,6 +119,21 @@ public final class InteropMain {
             }
 
             @Override
+            public void onServerRecognition(boolean isOffered) {
+                if (isOffered) {
+                    // Sent from the callback only to keep the harness short, the app looks from its own thread.
+                    holder[0].sendFacePicture(LOOK_REF, null, new byte[FACE_BYTES]);
+                }
+            }
+
+            @Override
+            public void onFacesSeen(int ref, boolean isFailed, List<FaceObservation> faces) {
+                if (ref == LOOK_REF && !isFailed && faces.size() == 1) {
+                    robot.calls.add("faces:" + faces.get(0).sighting.label);
+                }
+            }
+
+            @Override
             public void onPeople(List<Person> people) {
                 robot.calls.add("people:" + people.size());
             }
@@ -162,7 +182,7 @@ public final class InteropMain {
         boolean ok = robot.saw("speak:hi") && robot.saw("mood:happy") && robot.saw("move:1.0,90.0")
                 && robot.saw("drive:0.1,0.0") && robot.saw("stop") && robot.saw("screen:" + SCREEN_BYTES)
                 && robot.saw("speech:" + SPEECH_BYTES) && robot.saw("clip:" + CLIP_BYTES) && robot.saw("announcement:" + SPEECH_BYTES)
-                && robot.saw("phone:6001@pbx.example.org:5060") && robot.saw("enrol:Ada") && robot.saw("people:1") && frame > 0 && !cameraRunning.get();
+                && robot.saw("phone:6001@pbx.example.org:5060") && robot.saw("enrol:Ada") && robot.saw("people:1") && robot.saw("faces:ppl-000000000001") && frame > 0 && !cameraRunning.get();
         System.out.println(ok ? "simulator ok" : "simulator FAILED");
         System.exit(ok ? 0 : 1);
     }

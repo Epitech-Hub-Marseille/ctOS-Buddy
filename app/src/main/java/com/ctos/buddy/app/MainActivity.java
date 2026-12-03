@@ -1,5 +1,7 @@
 package com.ctos.buddy.app;
 
+import android.graphics.drawable.Animatable;
+import android.graphics.drawable.Drawable;
 import android.Manifest;
 import android.animation.ObjectAnimator;
 import android.content.Context;
@@ -251,6 +253,8 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         if (status.enrolment != null) {
             setText(R.id.text_consent_question, getString(R.string.consent_question,
                     status.enrolment.requestedBy, status.enrolment.name, status.enrolment.role));
+            setText(R.id.text_consent, getString(status.enrolment.isServerRecognised
+                    ? R.string.consent_text_server : R.string.consent_text));
         }
     }
 
@@ -370,12 +374,23 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         ((TextView) findViewById(R.id.text_battery)).setTextColor(color);
     }
 
+    /** The status is drawn again and again, an animation is only started when it is new. */
+    private static void showSentPicture(ImageView view, Drawable picture) {
+        if (view.getDrawable() == picture) {
+            return;
+        }
+        view.setImageDrawable(picture);
+        if (picture instanceof Animatable) {
+            ((Animatable) picture).start();
+        }
+    }
+
     /** The window holds the log, or the picture of the operator when its tab is selected. */
     private void renderWindow(LinkStatus status) {
         show(R.id.tab_picture, status.picture != null);
         show(R.id.image_picture, status.isPictureSelected);
         show(R.id.text_activity, !status.isPictureSelected);
-        ((ImageView) findViewById(R.id.image_picture)).setImageBitmap(status.picture);
+        showSentPicture(findViewById(R.id.image_picture), status.picture);
         int selected = status.isPictureSelected ? R.id.tab_picture : R.id.tab_log;
         for (int tab : new int[] {R.id.tab_log, R.id.tab_picture}) {
             findViewById(tab).setBackgroundResource(tab == selected ? R.color.window : R.color.tab_idle);

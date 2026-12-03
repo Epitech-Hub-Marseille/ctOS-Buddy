@@ -1,7 +1,7 @@
 package com.ctos.buddy.app;
 
+import android.graphics.drawable.Drawable;
 import com.ctos.buddy.link.ControlActivityLog;
-import android.graphics.Bitmap;
 import com.ctos.buddy.link.ControllerInfo;
 import com.ctos.buddy.link.ScreenContent;
 import com.ctos.buddy.link.people.EnrolmentProgress;
@@ -56,7 +56,7 @@ final class LinkStatusStore {
     private boolean canChangeServer;
     private boolean isParking;
     private boolean isCharging;
-    private final ScreenContent<Bitmap> screenContent = new ScreenContent<>();
+    private final ScreenContent<Drawable> screenContent = new ScreenContent<>();
 
     static LinkStatusStore get() {
         return INSTANCE;
@@ -255,7 +255,7 @@ final class LinkStatusStore {
         publish();
     }
 
-    void showPicture(Bitmap picture) {
+    void showPicture(Drawable picture) {
         if (screenContent.showPicture(picture)) {
             addEvent("Picture received");
         }
