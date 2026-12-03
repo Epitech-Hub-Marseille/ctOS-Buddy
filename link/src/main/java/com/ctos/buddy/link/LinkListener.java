@@ -1,5 +1,10 @@
 package com.ctos.buddy.link;
 
+import com.ctos.buddy.link.people.EnrolmentRequest;
+import com.ctos.buddy.link.people.Person;
+import com.ctos.buddy.link.phone.PhoneAccount;
+import java.util.List;
+
 /** Link events for the UI and the robot. Callbacks arrive on link threads, not the Android main thread. */
 public interface LinkListener {
     enum State { CONNECTING, READY, CLOSED }
@@ -27,6 +32,9 @@ public interface LinkListener {
     /** The operator played a sound clip, whole. */
     void onSoundClip(byte[] pcm);
 
+    /** The server announces something, whole. Played as the sound settings of the robot allow. */
+    void onAnnouncement(byte[] pcm);
+
     /** Silence the speaker: the operator asked, or the link dropped. */
     void onAudioStop();
 
@@ -35,4 +43,16 @@ public interface LinkListener {
 
     /** Nobody is watching any more, or the link dropped. */
     void onVideoStop();
+
+    /** The SIP account to register, or null to switch the telephone off. */
+    void onPhoneAccount(PhoneAccount account);
+
+    /** Ask the person in front of the robot whether it may learn their face. */
+    void onEnrolmentRequest(EnrolmentRequest request);
+
+    /** Everyone whose face the robot may keep. */
+    void onPeople(List<Person> people);
+
+    /** An admin removed this robot from the server, nothing it was entrusted with may stay. */
+    void onRevoked();
 }

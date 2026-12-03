@@ -9,19 +9,12 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
-import android.media.MediaCodec;
-import android.media.MediaCodecInfo;
-import android.media.MediaFormat;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.util.Range;
-import android.view.Surface;
 import com.ctos.buddy.link.CameraZoom;
-import com.ctos.buddy.link.LinkConstants;
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -37,7 +30,6 @@ final class H264Camera implements AutoCloseable {
     private static final long OPEN_TIMEOUT_MS = 5_000;
     private static final long STALL_TIMEOUT_MS = 3_000;
     private static final long OUTPUT_WAIT_US = 100_000;
-    private static final int REALTIME_PRIORITY = 0;
 
     /** Receives the encoded pictures and decides how long to go on. */
     interface Receiver {
@@ -54,14 +46,11 @@ final class H264Camera implements AutoCloseable {
 
     private final CameraZoom zoom;
     private final int framesPerSecond;
-    private MediaCodec encoder;
-    private Surface encoderInput;
+    private H264Encoder encoder;
     private CameraDevice camera;
     private CameraCaptureSession session;
     private Rect sensorArea;
     private double appliedZoom;
-    /** The encoder gives the parameter sets once, they are repeated in front of every key picture. */
-    private byte[] parameterSets = new byte[0];
     private volatile String failure;
 
     H264Camera(CameraZoom zoom, int framesPerSecond) {
@@ -76,26 +65,12 @@ final class H264Camera implements AutoCloseable {
     }
 
     void open(Context context) throws IOException, CameraAccessException, InterruptedException {
-        startEncoder();
+        encoder = new H264Encoder(framesPerSecond);
         CameraManager manager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
         sensorArea = manager.getCameraCharacteristics(WIDE_ANGLE_CAMERA)
                 .get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
         openDevice(manager);
         startSession();
-    }
-
-    private void startEncoder() throws IOException {
-        MediaFormat format = MediaFormat.createVideoFormat(
-                MediaFormat.MIMETYPE_VIDEO_AVC, LinkConstants.VIDEO_WIDTH, LinkConstants.VIDEO_HEIGHT);
-        format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-        format.setInteger(MediaFormat.KEY_BIT_RATE, LinkConstants.VIDEO_BITS_PER_SECOND);
-        format.setInteger(MediaFormat.KEY_FRAME_RATE, framesPerSecond);
-        format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, LinkConstants.VIDEO_KEY_PICTURE_SECONDS);
-        format.setInteger(MediaFormat.KEY_PRIORITY, REALTIME_PRIORITY);
-        encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
-        encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-        encoderInput = encoder.createInputSurface();
-        encoder.start();
     }
 
     @SuppressLint("MissingPermission") // a missing permission arrives as SecurityException, handled by the caller
@@ -129,7 +104,7 @@ final class H264Camera implements AutoCloseable {
 
     private void startSession() throws CameraAccessException, InterruptedException, IOException {
         final CountDownLatch answered = new CountDownLatch(1);
-        camera.createCaptureSession(Collections.singletonList(encoderInput), new CameraCaptureSession.StateCallback() {
+        camera.createCaptureSession(Collections.singletonList(encoder.input()), new CameraCaptureSession.StateCallback() {
             @Override
             public void onConfigured(CameraCaptureSession configured) {
                 session = configured;
@@ -152,7 +127,7 @@ final class H264Camera implements AutoCloseable {
         appliedZoom = zoom.level();
         int[] area = zoom.cropOf(sensorArea.width(), sensorArea.height());
         CaptureRequest.Builder request = camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
-        request.addTarget(encoderInput);
+        request.addTarget(encoder.input());
         request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<>(framesPerSecond, framesPerSecond));
         request.set(CaptureRequest.SCALER_CROP_REGION, new Rect(area[0], area[1], area[0] + area[2], area[1] + area[3]));
         session.setRepeatingRequest(request.build(), null, CALLBACKS);
@@ -160,18 +135,15 @@ final class H264Camera implements AutoCloseable {
 
     /** Hands over pictures until the receiver has enough. Throws when the camera stops delivering. */
     void readUntilDone(Receiver receiver) throws IOException, CameraAccessException {
-        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         long lastOutputAt = SystemClock.elapsedRealtime();
         while (receiver.wantsMore()) {
             if (zoom.level() != appliedZoom) {
                 applyZoom();
             }
             if (receiver.takeKeyPictureRequest()) {
-                requestKeyPicture();
+                encoder.requestKeyPicture();
             }
-            int index = encoder.dequeueOutputBuffer(info, OUTPUT_WAIT_US);
-            if (index >= 0) {
-                forward(index, info, receiver);
+            if (encoder.drain(OUTPUT_WAIT_US, receiver::onPicture)) {
                 lastOutputAt = SystemClock.elapsedRealtime();
             }
             if (failure != null) {
@@ -183,39 +155,13 @@ final class H264Camera implements AutoCloseable {
         }
     }
 
-    private void requestKeyPicture() {
-        Bundle request = new Bundle();
-        request.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
-        encoder.setParameters(request);
-    }
-
-    private void forward(int index, MediaCodec.BufferInfo info, Receiver receiver) {
-        ByteBuffer output = encoder.getOutputBuffer(index);
-        output.position(info.offset);
-        boolean isConfig = (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
-        boolean isKey = (info.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0;
-        int prefix = isKey ? parameterSets.length : 0;
-        byte[] picture = new byte[prefix + info.size];
-        System.arraycopy(parameterSets, 0, picture, 0, prefix);
-        output.get(picture, prefix, info.size);
-        encoder.releaseOutputBuffer(index, false);
-        if (isConfig) {
-            parameterSets = picture;
-        } else if (info.size > 0) {
-            receiver.onPicture(picture, isKey);
-        }
-    }
-
     @Override
     public void close() {
         if (camera != null) {
             camera.close();
         }
         if (encoder != null) {
-            encoder.release();
-        }
-        if (encoderInput != null) {
-            encoderInput.release();
+            encoder.close();
         }
     }
 }

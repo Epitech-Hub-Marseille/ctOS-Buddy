@@ -10,13 +10,20 @@ import com.bfr.buddy.ui.shared.LabialExpression;
 import com.bfr.buddy.usb.shared.IUsbCommadRsp;
 import com.bfr.buddy.vision.shared.IVisionRsp;
 import com.bfr.buddysdk.BuddySDK;
+import com.bfr.buddysdk.sensors.CliffSensor;
+import com.bfr.buddysdk.sensors.CliffSensors;
+import com.bfr.buddysdk.sensors.TofSensor;
 import com.bfr.buddysdk.sensors.TouchSensor;
+import com.bfr.buddysdk.sensors.USSensor;
 import com.bfr.buddysdk.services.companion.Task;
 import com.bfr.buddysdk.services.companion.TaskCallback;
 import com.ctos.buddy.link.CommandHandler;
 import com.ctos.buddy.link.Docking;
 import com.ctos.buddy.link.LedRequest;
 import com.ctos.buddy.link.RobotActions;
+import com.ctos.buddy.link.follow.FloorReading;
+import com.ctos.buddy.link.follow.FollowHardware;
+import com.ctos.buddy.link.follow.Surroundings;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +35,7 @@ import java.util.concurrent.TimeUnit;
  * The only class that calls the Buddy SDK (user guide 2.4, chapter 8). Only use it after
  * onSDKReady. Compiles against SDK 2.4.4.
  */
-final class BuddyRobot implements RobotActions, CameraSource {
+final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
     private static final String TAG = "BuddyRobot";
     private static final double MOOD_SPEED = 0.5;
     private static final float TURN_SPEED_DEGREES_PER_SECOND = 60f;
@@ -326,11 +333,69 @@ final class BuddyRobot implements RobotActions, CameraSource {
             metrics.addProperty("ultrasonicRightMm", BuddySDK.Sensors.USSensors().RightUS().getDistance());
             metrics.addProperty("ambientSoundDb", Math.round(BuddySDK.Sensors.Microphone().getAmbiantSound()));
             metrics.addProperty("touched", touchedZones());
+            metrics.addProperty("floorSensors", describeFloor(floorReadings()));
+            metrics.addProperty("frontSensors", frontDistances() != null ? "ok" : "error");
             logFirstReadings(metrics);
         } catch (RuntimeException error) {
             // Sensor objects are empty until the motor board sent its first values.
             Log.d(TAG, "readings not available yet: " + error);
         }
+    }
+
+    @Override
+    public void lookAhead(double pitchDegrees) {
+        moveHead(0.0, pitchDegrees, new LoggingCompletion("look ahead"));
+    }
+
+    @Override
+    public Surroundings surroundings() {
+        try {
+            return new Surroundings(frontDistances(), floorReadings(),
+                    BuddySDK.Sensors.HeadTouchSensors().Top().isTouched());
+        } catch (RuntimeException error) {
+            Log.w(TAG, "the sensors cannot be read: " + error);
+            return null;
+        }
+    }
+
+    /** The three time-of-flight and two ultrasound sensors at the front, null when one reports an error. */
+    private static int[] frontDistances() {
+        TofSensor[] light = {BuddySDK.Sensors.TofSensors().FrontMiddle(), BuddySDK.Sensors.TofSensors().FrontLeft(),
+                BuddySDK.Sensors.TofSensors().FrontRight()};
+        USSensor[] sound = {BuddySDK.Sensors.USSensors().LeftUS(), BuddySDK.Sensors.USSensors().RightUS()};
+        int[] distances = new int[light.length + sound.length];
+        for (int index = 0; index < light.length; index++) {
+            if (light[index].getError()) {
+                return null;
+            }
+            distances[index] = light[index].getDistance();
+        }
+        for (int index = 0; index < sound.length; index++) {
+            if (sound[index].getError()) {
+                return null;
+            }
+            distances[light.length + index] = sound[index].getDistance();
+        }
+        return distances;
+    }
+
+    private static FloorReading[] floorReadings() {
+        CliffSensors sensors = BuddySDK.Sensors.CliffSensors();
+        CliffSensor[] all = {sensors.Cliff1(), sensors.Cliff2(), sensors.Cliff3(), sensors.Cliff4(),
+                sensors.Cliff5(), sensors.Cliff6(), sensors.Cliff7()};
+        FloorReading[] readings = new FloorReading[all.length];
+        for (int index = 0; index < all.length; index++) {
+            readings[index] = new FloorReading(all[index].getDistance(), all[index].getAlarm(), all[index].getError());
+        }
+        return readings;
+    }
+
+    private static String describeFloor(FloorReading[] readings) {
+        List<String> described = new ArrayList<>();
+        for (FloorReading reading : readings) {
+            described.add(reading.describe());
+        }
+        return String.join(" ", described);
     }
 
     /** One line per app start, to check the sensors over adb without a console. */
@@ -488,6 +553,24 @@ final class BuddyRobot implements RobotActions, CameraSource {
     @Override
     public int batteryPercent() {
         return BuddySDK.Sensors.Battery().getBatteryLevel();
+    }
+
+    /** For robot calls nobody waits on. */
+    private static final class LoggingCompletion implements CommandHandler.Completion {
+        private final String what;
+
+        LoggingCompletion(String what) {
+            this.what = what;
+        }
+
+        @Override
+        public void succeed() {
+        }
+
+        @Override
+        public void fail(String message) {
+            Log.w(TAG, what + " failed: " + message);
+        }
     }
 
     /** Runs the next step once a motor reports it is enabled. completion is null for live control. */

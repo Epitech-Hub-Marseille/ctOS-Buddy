@@ -34,6 +34,9 @@ public final class LinkConstants {
     public static final int AUDIO_MAX_CLIP_SECONDS = 30;
     public static final int AUDIO_MAX_CLIP_BYTES = AUDIO_MAX_CLIP_SECONDS * AUDIO_BYTES_PER_SECOND;
 
+    /** Most faces announced in the capability report, the server sends no longer list. */
+    public static final int MAX_PEOPLE = 200;
+
     public static final long BACKOFF_MIN_MS = 1_000;
     public static final long BACKOFF_MAX_MS = 60_000;
     public static final long HANDSHAKE_TIMEOUT_MS = 10_000;

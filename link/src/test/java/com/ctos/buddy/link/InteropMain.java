@@ -1,5 +1,9 @@
 package com.ctos.buddy.link;
 
+import com.ctos.buddy.link.people.EnrolmentRequest;
+import com.ctos.buddy.link.people.Enrolments;
+import com.ctos.buddy.link.people.Person;
+import com.ctos.buddy.link.phone.PhoneAccount;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.nio.file.Files;
@@ -9,6 +13,7 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.Base64;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -54,6 +59,11 @@ public final class InteropMain {
             }
 
             @Override
+            public void onAnnouncement(byte[] pcm) {
+                robot.calls.add("announcement:" + pcm.length);
+            }
+
+            @Override
             public void onSoundClip(byte[] pcm) {
                 robot.calls.add("clip:" + pcm.length);
             }
@@ -88,6 +98,28 @@ public final class InteropMain {
             @Override
             public void onCommandError(String action, String message) {
                 System.out.println("command error " + action + ": " + message);
+            }
+
+            @Override
+            public void onPhoneAccount(PhoneAccount account) {
+                if (account != null) {
+                    robot.calls.add("phone:" + account.username + "@" + account.server + ":" + account.port);
+                }
+            }
+
+            @Override
+            public void onEnrolmentRequest(EnrolmentRequest request) {
+                robot.calls.add("enrol:" + request.name);
+                holder[0].sendEnrolment(request.personId, Enrolments.DECLINED, null, null);
+            }
+
+            @Override
+            public void onPeople(List<Person> people) {
+                robot.calls.add("people:" + people.size());
+            }
+
+            @Override
+            public void onRevoked() {
             }
 
             @Override
@@ -129,7 +161,8 @@ public final class InteropMain {
         System.out.println("robot calls: " + robot.calls);
         boolean ok = robot.saw("speak:hi") && robot.saw("mood:happy") && robot.saw("move:1.0,90.0")
                 && robot.saw("drive:0.1,0.0") && robot.saw("stop") && robot.saw("screen:" + SCREEN_BYTES)
-                && robot.saw("speech:" + SPEECH_BYTES) && robot.saw("clip:" + CLIP_BYTES) && frame > 0 && !cameraRunning.get();
+                && robot.saw("speech:" + SPEECH_BYTES) && robot.saw("clip:" + CLIP_BYTES) && robot.saw("announcement:" + SPEECH_BYTES)
+                && robot.saw("phone:6001@pbx.example.org:5060") && robot.saw("enrol:Ada") && robot.saw("people:1") && frame > 0 && !cameraRunning.get();
         System.out.println(ok ? "simulator ok" : "simulator FAILED");
         System.exit(ok ? 0 : 1);
     }

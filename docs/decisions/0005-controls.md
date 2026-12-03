@@ -28,5 +28,11 @@ The console could speak, set a mood, move and drive. The robot also has a two-ax
 - Fix: declare the permission. `ManifestPermissionsTest` lists the resources the app uses; add to it with every new kind of SDK call.
 - Limitation: a call rejected this way still gives the app no answer, so an order waiting on it never completes. Look in the whole logcat, not only the app's lines, when something silently does nothing.
 
+## Fix: wheels could keep turning when the app left the screen
+- Symptom: none seen, found while adding following.
+- Cause: once the activity pauses, the robot is released, and the dead-man timer then has nothing to call.
+- Fix: the wheels are stopped just before the release, if live drive or following was moving them.
+- Limitation: a killed process gets no chance to do this. Not tried on the robot.
+
 ## Not verified
 The direction of the target angles in `buddySayNo` and `buddySayYes` (the app sends a positive speed and a signed angle), the direction of the live head speeds, and the motor behaviour after `emergencyStopMotors`. Check on the robot with room around the head.

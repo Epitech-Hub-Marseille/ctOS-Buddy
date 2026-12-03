@@ -6,9 +6,12 @@ import android.os.SystemClock;
 import android.util.Log;
 import com.ctos.buddy.link.CameraZoom;
 import com.ctos.buddy.link.DeviceLinkClient;
+import com.ctos.buddy.link.Holds;
 import com.ctos.buddy.link.VideoSender;
 import java.io.IOException;
 import java.util.Locale;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -25,7 +28,9 @@ final class CameraStreamer {
     private final DeviceLinkClient client;
     private final CameraZoom zoom;
     private final AtomicBoolean isKeyPictureWanted = new AtomicBoolean();
-    private volatile boolean isSuspended;
+    private final Holds holds = new Holds();
+    /** Taken by whoever uses the camera: the stream, or face recognition. */
+    private final Semaphore use = new Semaphore(1);
     private Thread worker;
     /** The last stopped worker, which may still be closing the camera. */
     private Thread previousWorker;
@@ -66,14 +71,29 @@ final class CameraStreamer {
         LinkStatusStore.get().addEvent("Camera off");
     }
 
-    /** While suspended the camera is left to the Vision service, a running stream resumes afterwards. */
-    void setSuspended(boolean suspended) {
-        isSuspended = suspended;
+    /** While held the camera is left to the Vision service, a running stream resumes afterwards. */
+    void hold(Holds.Reason reason, boolean isHeld) {
+        holds.set(reason, isHeld);
+    }
+
+    /** Waits for the stream to let go of the camera. Hold it first, and call giveBack when done. */
+    boolean borrow(long timeoutMs) throws InterruptedException {
+        return use.tryAcquire(timeoutMs, TimeUnit.MILLISECONDS);
+    }
+
+    void giveBack() {
+        use.release();
     }
 
     /** True from start to stop: somebody in the console wants to see. */
     synchronized boolean isRequested() {
         return worker != null;
+    }
+
+    /** For pictures drawn by the recognition view, sent like those of the camera while someone watches. */
+    AnnotatedVideo openAnnotatedVideo() throws IOException {
+        return new AnnotatedVideo(new FaceOverlay(context), new VideoSender(client),
+                () -> isKeyPictureWanted.getAndSet(false));
     }
 
     private void stream(int framesPerSecond, Thread closing) {
@@ -103,8 +123,8 @@ final class CameraStreamer {
 
     /** Why the camera cannot be borrowed right now, or null when it can. */
     private String reasonToWait() {
-        if (isSuspended) {
-            return "returning to base";
+        if (holds.isHeld()) {
+            return "held for " + holds;
         }
         return RobotHost.camera() == null ? "the app is paused or the SDK is not ready" : null;
     }
@@ -115,6 +135,15 @@ final class CameraStreamer {
         if (source == null) {
             return null; // paused since the check, the next round waits
         }
+        use.acquire();
+        try {
+            return holds.isHeld() ? null : borrowFromVision(source, framesPerSecond);
+        } finally {
+            use.release();
+        }
+    }
+
+    private String borrowFromVision(CameraSource source, int framesPerSecond) throws InterruptedException {
         source.releaseCamera();
         try (H264Camera camera = new H264Camera(zoom, framesPerSecond)) {
             camera.open(context);
@@ -154,7 +183,7 @@ final class CameraStreamer {
 
         @Override
         public boolean wantsMore() {
-            return !Thread.currentThread().isInterrupted() && !isSuspended && RobotHost.camera() != null;
+            return !Thread.currentThread().isInterrupted() && !holds.isHeld() && RobotHost.camera() != null;
         }
 
         @Override

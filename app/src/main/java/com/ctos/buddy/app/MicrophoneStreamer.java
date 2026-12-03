@@ -6,6 +6,7 @@ import android.media.MediaRecorder;
 import android.os.SystemClock;
 import android.util.Log;
 import com.ctos.buddy.link.DeviceLinkClient;
+import com.ctos.buddy.link.Holds;
 import com.ctos.buddy.link.LinkConstants;
 import java.util.Arrays;
 import java.util.Locale;
@@ -22,7 +23,7 @@ final class MicrophoneStreamer {
     private static final int RECORD_BUFFER_BYTES = LinkConstants.AUDIO_BYTES_PER_SECOND / 2;
 
     private final DeviceLinkClient client;
-    private volatile boolean isSuspended;
+    private final Holds holds = new Holds();
     private Thread worker;
 
     MicrophoneStreamer(DeviceLinkClient client) {
@@ -45,9 +46,9 @@ final class MicrophoneStreamer {
         }
     }
 
-    /** While suspended the microphone stays closed, a requested stream resumes afterwards. */
-    void setSuspended(boolean suspended) {
-        isSuspended = suspended;
+    /** While held the microphone stays closed, a requested stream resumes afterwards. */
+    void hold(Holds.Reason reason, boolean isHeld) {
+        holds.set(reason, isHeld);
     }
 
     private void stream() {
@@ -67,10 +68,10 @@ final class MicrophoneStreamer {
     }
 
     private boolean canRecord() {
-        return !isSuspended && RobotHost.current() != null;
+        return !holds.isHeld() && RobotHost.current() != null;
     }
 
-    /** Records until stopped, suspended or broken. Returns what went wrong, or null. */
+    /** Records until stopped, held or broken. Returns what went wrong, or null. */
     private String recordUntilDone() {
         AudioRecord recorder = null;
         try {

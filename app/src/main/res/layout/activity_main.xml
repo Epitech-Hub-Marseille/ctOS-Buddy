@@ -252,6 +252,13 @@
                     android:text="@string/link_secured"
                     android:textColor="@color/muted"
                     android:textSize="6.5sp" />
+
+                <TextView
+                    android:id="@+id/button_recognise"
+                    style="@style/DialogButton"
+                    android:layout_marginStart="0dp"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/button_recognition" />
             </LinearLayout>
 
             <LinearLayout
@@ -422,6 +429,249 @@
                     android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
+    </LinearLayout>
+
+    <!-- Covers the screen until the person in front of the robot answered. -->
+    <FrameLayout
+        android:id="@+id/screen_consent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/ctznos_network"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="160dp"
+            android:layout_height="45dp"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="30dp"
+            android:contentDescription="@string/ctznos"
+            android:src="@drawable/ctznos_wordmark" />
+
+        <LinearLayout
+            android:layout_width="440dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@color/window"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/consent_title"
+                android:textColor="@color/ink_soft"
+                android:textSize="10.5sp" />
+
+            <TextView
+                android:id="@+id/text_consent_question"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="@color/ink"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/consent_text"
+                android:textColor="@color/ink"
+                android:textSize="9sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="end"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/button_decline"
+                    style="@style/DialogButton"
+                    android:text="@string/button_decline" />
+
+                <TextView
+                    android:id="@+id/button_accept"
+                    style="@style/DialogButton"
+                    android:text="@string/button_accept" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- After Accept: the camera picture, the steps, what to do now, and how it ended. -->
+    <FrameLayout
+        android:id="@+id/screen_progress"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/ctznos_network"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="137dp"
+            android:layout_height="38dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="16dp"
+            android:contentDescription="@string/ctznos"
+            android:src="@drawable/ctznos_wordmark" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@color/window"
+            android:orientation="horizontal"
+            android:padding="12dp">
+
+            <!-- 4:3 like the picture of the wide camera. -->
+            <com.ctos.buddy.app.FaceGuideView
+                android:id="@+id/view_face"
+                android:layout_width="320dp"
+                android:layout_height="240dp"
+                android:layout_marginEnd="12dp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="260dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/text_progress_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ink_soft"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/text_progress_steps"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="monospace"
+                    android:lineSpacingExtra="3dp"
+                    android:textColor="@color/ink"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/text_progress_instruction"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:minHeight="90dp"
+                    android:padding="8dp"
+                    android:textColor="@color/text"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical|end"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/text_progress_seconds"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="@color/ink"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/button_close"
+                        style="@style/DialogButton"
+                        android:text="@string/button_close" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- The live camera with the enrolled people named beside their faces. -->
+    <FrameLayout
+        android:id="@+id/screen_recognition"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/surface"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <com.ctos.buddy.app.RecognitionView
+            android:id="@+id/view_recognition"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <ImageView
+            android:layout_width="103dp"
+            android:layout_height="29dp"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="8dp"
+            android:contentDescription="@string/ctznos"
+            android:src="@drawable/ctznos_wordmark" />
+
+        <TextView
+            android:id="@+id/text_recognition_source"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="10dp"
+            android:background="@color/label"
+            android:padding="4dp"
+            android:textColor="@color/text"
+            android:textSize="9sp" />
+
+        <TextView
+            android:id="@+id/button_recognition_close"
+            style="@style/DialogButton"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="8dp"
+            android:text="@string/button_close" />
+    </FrameLayout>
+
+    <!-- A phone call, shown over every screen including the consent window. -->
+    <LinearLayout
+        android:id="@+id/banner_call"
+        android:layout_width="480dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="10dp"
+        android:background="@color/band"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/text_call_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/text_caller"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/button_hang_up"
+            style="@style/DialogButton" />
     </LinearLayout>
 
     <!-- Recording indicator, above everything else. Top centre keeps it clear of the BuddyCore

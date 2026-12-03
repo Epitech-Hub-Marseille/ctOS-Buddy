@@ -40,6 +40,11 @@ public final class LedRequest {
         this.periodMs = periodMs;
     }
 
+    /** All lights in one of the console colours, without blinking. */
+    public static LedRequest steady(String colorName) {
+        return new LedRequest(ALL, COLORS.get(colorName), SOLID, ActionDefinitions.DEFAULT_BLINK_MS);
+    }
+
     static String[] colorNames() {
         return COLORS.keySet().toArray(new String[0]);
     }
