@@ -6,11 +6,13 @@ import com.ctos.buddy.link.people.FaceTag;
 import com.ctos.buddy.link.people.PeopleRegistry;
 import com.google.gson.JsonObject;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * The robot following one enrolled person, only while the operator who asked for it supervises. It
- * ends when the console stops saying it is there, when the person is lost, when the floor under the
+ * The robot following one enrolled person. A run asked for from the console lasts only while that
+ * operator supervises. A run started on the robot screen has the people next to it for that. Both
+ * end when the person is lost, when the floor under the
  * robot changes, on a touch on its head, when the battery runs low and after LIMIT_MS. It does not
  * stop for obstacles, see decision 0011. An ended run never starts again by
  * itself: late messages of the console are ignored.
@@ -58,6 +60,19 @@ public final class Follow {
      * @return why following cannot start, or null when it started
      */
     public synchronized String start(String personId, String session, long now) {
+        return begin(personId, Objects.requireNonNull(session, "session"), now);
+    }
+
+    /**
+     * Starts a run asked for on the robot screen, which no console has to supervise.
+     *
+     * @return why following cannot start, or null when it started
+     */
+    public synchronized String startOnRobot(String personId, long now) {
+        return begin(personId, null, now);
+    }
+
+    private String begin(String personId, String session, long now) {
         if (run != null) {
             return "Already following " + run.name + ", stop that first";
         }
@@ -90,8 +105,15 @@ public final class Follow {
 
     /** The console is still there. Anything but the running session is ignored. */
     public synchronized void keep(String session, long now) {
-        if (run != null && run.session.equals(session)) {
+        if (run != null && run.isSupervised() && run.session.equals(session)) {
             run.supervisedAt = now;
+        }
+    }
+
+    /** For endings that only concern the console: a run started on the robot goes on. */
+    public synchronized void stopIfSupervised(String reason) {
+        if (run != null && run.isSupervised()) {
+            stop(reason);
         }
     }
 
@@ -118,12 +140,14 @@ public final class Follow {
         if (run == null) {
             return;
         }
-        Target target = run.lock.find(faces, bodies, run.turnedDegrees, takenAt);
-        run.turnedDegrees = 0;
+        double heading = run.turns.headingAt(takenAt);
+        Target target = run.lock.find(faces, bodies, heading - run.pictureHeading, takenAt);
+        run.pictureHeading = heading;
         run.target = target;
-        run.pictureAt = takenAt;
         if (target != null) {
             run.seenAt = takenAt;
+            run.aim = target;
+            run.aimHeading = heading;
         }
     }
 
@@ -182,7 +206,7 @@ public final class Follow {
         if (hardware == null) {
             return "The app left the screen";
         }
-        if (now - run.supervisedAt > SUPERVISION_TIMEOUT_MS) {
+        if (run.isSupervised() && now - run.supervisedAt > SUPERVISION_TIMEOUT_MS) {
             return "The operator is no longer supervising";
         }
         if (now - run.startedAt >= LIMIT_MS) {
@@ -217,36 +241,49 @@ public final class Follow {
     }
 
     private void move(FollowHardware hardware, long now) {
+        double seconds = Math.min(now - run.movedAt, DriveSafety.COMMAND_TIMEOUT_MS) / 1000.0;
+        run.turns.add(now, Math.toDegrees(run.angular * seconds));
         double linear = 0;
         double angular = 0;
-        if (run.target != null && now - run.pictureAt <= PICTURE_MAX_AGE_MS) {
+        if (run.aim != null && now - run.seenAt <= PICTURE_MAX_AGE_MS) {
             // The picture is older than this moment: what was turned since then is already done.
-            double bearing = run.target.bearingDegrees + run.turnedDegrees;
-            angular = Steering.angular(bearing);
-            linear = Steering.linear(bearing, run.target.distanceMeters);
+            double bearing = run.aim.bearingDegrees + run.turns.latest() - run.aimHeading;
+            run.isPivoting = Steering.mustPivot(bearing, run.isPivoting);
+            if (run.isPivoting) {
+                angular = Steering.pivotAngular(bearing);
+            } else {
+                angular = Steering.angular(bearing);
+                // A look that misses the person does not stop a turn towards them, only driving.
+                linear = run.target != null ? Steering.linear(run.aim.distanceMeters) : 0;
+            }
         }
-        double seconds = Math.min(now - run.movedAt, DriveSafety.COMMAND_TIMEOUT_MS) / 1000.0;
-        run.turnedDegrees += Math.toDegrees(run.angular * seconds);
         run.angular = angular;
         run.movedAt = now;
-        double[] speeds = wheels.onDrive(linear, angular, now);
-        hardware.drive(speeds[0], speeds[1]);
+        double[] speeds = wheels.onFollow(linear, angular, now);
+        hardware.driveFollowing(speeds[0], speeds[1]);
     }
 
     private static final class Run {
         private final String personId;
         private final String name;
+        /** Null for a run started on the robot. */
         private final String session;
         private final FloorGuard floor;
         private final TargetLock lock;
         private final long startedAt;
         private long supervisedAt;
         private long seenAt;
-        private long pictureAt;
         private long movedAt;
         private double angular;
-        private double turnedDegrees;
+        private final TurnLog turns;
+        /** Which way the robot faced when the latest picture was taken, seen or not. */
+        private double pictureHeading;
+        /** Null when the latest picture does not show the person. */
         private Target target;
+        /** Where the person was last seen, and which way the robot faced then. */
+        private Target aim;
+        private double aimHeading;
+        private boolean isPivoting;
 
         Run(String personId, String name, String session, FloorGuard floor, long now) {
             this.personId = personId;
@@ -257,6 +294,11 @@ public final class Follow {
             this.startedAt = now;
             this.supervisedAt = now;
             this.movedAt = now;
+            this.turns = new TurnLog(now);
+        }
+
+        boolean isSupervised() {
+            return session != null;
         }
     }
 }

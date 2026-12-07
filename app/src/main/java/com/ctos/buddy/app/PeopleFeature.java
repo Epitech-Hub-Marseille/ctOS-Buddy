@@ -118,7 +118,7 @@ final class PeopleFeature {
 
     /** The last watcher of the camera left. */
     void onVideoStopped() {
-        stopFollowing("Nobody watches the camera any more");
+        following.follow.stopIfSupervised("Nobody watches the camera any more");
         recognition.onVideoStopped();
     }
 
@@ -159,6 +159,24 @@ final class PeopleFeature {
         return null;
     }
 
+    /**
+     * Follows an enrolled person chosen in the recognition view on the robot screen. The view stays
+     * open afterwards.
+     *
+     * @return why following cannot start, or null when it started
+     */
+    String startFollowingOnRobot(String personId) {
+        if (!recognition.isActive()) {
+            return "Open the recognition view first";
+        }
+        String refusal = following.follow.startOnRobot(personId, System.currentTimeMillis());
+        if (refusal == null) {
+            following.setAfterwards(() -> {
+            });
+        }
+        return refusal;
+    }
+
     void keepFollowing(String session) {
         following.follow.keep(session, System.currentTimeMillis());
     }
@@ -171,10 +189,10 @@ final class PeopleFeature {
         return following.follow.isActive();
     }
 
-    /** Following belongs to the operator who started it, it ends when they no longer hold control. */
+    /** A run asked for from the console belongs to that operator, it ends when they no longer hold control. */
     void onController(ControllerInfo controller) {
         if (!controller.active || !controller.userName.equals(supervisor)) {
-            stopFollowing("The operator no longer holds control");
+            following.follow.stopIfSupervised("The operator no longer holds control");
         }
     }
 

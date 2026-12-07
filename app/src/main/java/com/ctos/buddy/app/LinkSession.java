@@ -127,6 +127,15 @@ final class LinkSession {
         }
     }
 
+    /** @return why following cannot start, or null when it started */
+    String followOnRobot(String personId) {
+        String refusal = people.startFollowingOnRobot(personId);
+        if (refusal != null) {
+            Log.i(TAG, "following refused: " + refusal);
+        }
+        return refusal;
+    }
+
     void stopRecognitionOnRobot() {
         people.stopRecognition("Closed on the robot");
     }

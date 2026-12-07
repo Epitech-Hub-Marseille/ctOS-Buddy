@@ -63,7 +63,9 @@
     <string name="recognition_local">Started on this robot</string>
     <string name="recognition_remote">Started by %1$s from the console</string>
     <string name="following_source">Following %1$s for %2$s. Touch my head to stop</string>
+    <string name="following_local">Following %1$s. Touch my head to stop</string>
     <string name="following_box">FOLLOWING</string>
+    <string name="button_follow">FOLLOW</string>
     <string name="button_stop_following">Stop following</string>
     <string name="ctznos">ctZNOS</string>
     <string name="consent_title">Enrolment, step 1 of 4: your consent</string>

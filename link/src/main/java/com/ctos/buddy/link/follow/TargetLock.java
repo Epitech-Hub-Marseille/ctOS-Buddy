@@ -14,11 +14,15 @@ final class TargetLock {
     /** Matches of the face needed before the robot moves, one can be a mistake. */
     static final int MATCHES_TO_LOCK = 2;
     /** How long a body is followed after the face was last matched. */
-    static final long BODY_ONLY_MS = 15_000;
+    static final long BODY_ONLY_MS = 60_000;
     /** A body missing from the pictures for longer is not picked up again. */
-    static final long BODY_GAP_MS = 1_500;
+    static final long BODY_GAP_MS = 4_000;
     /** Less overlap than this between two pictures and it is not the same body. */
     private static final double SAME_BODY_OVERLAP = 0.3;
+    /** A body that moved further than overlap allows is still the same within this many of its widths. */
+    private static final double SAME_BODY_REACH = 0.8;
+    /** Heights differing by a larger factor belong to people at different distances. */
+    private static final double SAME_SIZE_FACTOR = 1.35;
     /** Another body overlapping this much could be mistaken for the followed one. */
     private static final double CROWDING_OVERLAP = 0.15;
     /** Part of a body, from its top, in which its face can be. */
@@ -57,36 +61,56 @@ final class TargetLock {
             matches++;
             matchedAt = now;
         }
-        body = bodyOf(face.box, bodies);
-        bodySeenAt = now;
+        FaceBox underFace = bodyOf(face.box, bodies);
+        if (underFace != null) {
+            body = underFace;
+            bodySeenAt = now;
+        } else if (now - bodySeenAt > BODY_GAP_MS) {
+            body = null;
+        }
+        // Otherwise one missed detection would leave nothing to follow when they turn around.
         return matches >= MATCHES_TO_LOCK ? CameraView.fromFace(face.box) : null;
     }
 
     private Target followBody(List<FaceTag> faces, List<FaceBox> bodies, long now) {
+        if (now - bodySeenAt > BODY_GAP_MS) {
+            body = null;
+            return null;
+        }
         List<FaceBox> candidates = new ArrayList<>();
-        int crowding = 0;
+        int contenders = 0;
         for (FaceBox seen : bodies) {
-            double overlap = body.overlapWith(seen);
-            if (overlap >= SAME_BODY_OVERLAP) {
+            if (!isSameSize(body, seen)) {
+                continue; // somebody passing nearer or further away
+            }
+            boolean isContinuation = body.overlapWith(seen) >= SAME_BODY_OVERLAP || isWithinReach(body, seen);
+            if (isContinuation) {
                 candidates.add(seen);
             }
-            if (overlap >= CROWDING_OVERLAP) {
-                crowding++;
+            if (isContinuation || body.overlapWith(seen) >= CROWDING_OVERLAP) {
+                contenders++;
             }
         }
         if (candidates.isEmpty()) {
-            if (now - bodySeenAt > BODY_GAP_MS) {
-                body = null;
-            }
             return null;
         }
-        if (crowding > 1 || isSomebodyElse(candidates.get(0), faces)) {
+        if (contenders > 1 || isSomebodyElse(candidates.get(0), faces)) {
             body = null; // only the face can say again which one it is
             return null;
         }
         body = candidates.get(0);
         bodySeenAt = now;
         return CameraView.fromBody(body);
+    }
+
+    private static boolean isSameSize(FaceBox body, FaceBox other) {
+        double ratio = (other.bottom - other.top) / (double) (body.bottom - body.top);
+        return ratio <= SAME_SIZE_FACTOR && ratio >= 1 / SAME_SIZE_FACTOR;
+    }
+
+    private static boolean isWithinReach(FaceBox body, FaceBox other) {
+        double moved = Math.abs((other.left + other.right) - (body.left + body.right)) / 2;
+        return moved <= SAME_BODY_REACH * (body.right - body.left);
     }
 
     /** Turning left moves everything in the picture to the right. */

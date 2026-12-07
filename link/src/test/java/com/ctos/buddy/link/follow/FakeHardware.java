@@ -13,7 +13,7 @@ final class FakeHardware implements FollowHardware {
     }
 
     @Override
-    public void drive(double linearMetersPerSecond, double angularRadiansPerSecond) {
+    public void driveFollowing(double linearMetersPerSecond, double angularRadiansPerSecond) {
         linear = linearMetersPerSecond;
         angular = angularRadiansPerSecond;
     }

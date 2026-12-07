@@ -77,6 +77,7 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         onPress(R.id.button_close, Effect.CLICK, () -> startService(LinkService.dismissEnrolment(this)));
         onPress(R.id.button_recognise, Effect.CLICK, () -> startService(LinkService.recognition(this, true)));
         onPress(R.id.button_recognition_close, Effect.CLICK, () -> startService(LinkService.recognition(this, false)));
+        ((RecognitionView) findViewById(R.id.view_recognition)).setFollowListener(this::followFromScreen);
     }
 
     private void onPress(int viewId, Effect effect, Runnable action) {
@@ -84,6 +85,11 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
             RobotSounds.get(this).play(effect);
             action.run();
         });
+    }
+
+    private void followFromScreen(String personId) {
+        RobotSounds.get(this).play(Effect.CLICK);
+        startService(LinkService.follow(this, personId));
     }
 
     private void answerEnrolment(boolean isAccepted) {
@@ -234,8 +240,10 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
     private void renderRecognitionTexts(RecognitionFrame frame) {
         boolean isFollowing = frame.followedName != null;
         String source;
-        if (isFollowing) {
+        if (isFollowing && frame.operator != null) {
             source = getString(R.string.following_source, frame.followedName, frame.operator);
+        } else if (isFollowing) {
+            source = getString(R.string.following_local, frame.followedName);
         } else {
             source = frame.operator == null ? getString(R.string.recognition_local)
                     : getString(R.string.recognition_remote, frame.operator);

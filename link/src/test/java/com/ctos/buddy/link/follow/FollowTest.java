@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ctos.buddy.link.DriveSafety;
+import com.ctos.buddy.link.people.FaceTag;
+import com.ctos.buddy.link.people.FaceBox;
 import com.ctos.buddy.link.people.PeopleRegistry;
 import com.ctos.buddy.link.people.PeopleStore;
 import java.util.ArrayList;
@@ -68,6 +70,99 @@ class FollowTest {
 
     private String ending() {
         return events.get(events.size() - 1);
+    }
+
+    @Test
+    void a_run_started_on_the_robot_needs_no_console() {
+        assertNull(follow.startOnRobot(ADA, now));
+
+        for (int step = 0; step < 50; step++) {
+            now += STEP_MS;
+            seeAda();
+            follow.tick(now);
+        }
+
+        assertTrue(follow.isActive());
+        assertTrue(robot.linear > 0, "linear " + robot.linear);
+    }
+
+    @Test
+    void what_only_concerns_the_console_leaves_a_run_started_on_the_robot() {
+        assertNull(follow.startOnRobot(ADA, now));
+
+        follow.keep(SESSION, now);
+        follow.stopIfSupervised("The operator no longer holds control");
+
+        assertTrue(follow.isActive());
+        follow.stop("Stopped by the operator");
+        assertFalse(follow.isActive());
+    }
+
+    @Test
+    void what_concerns_the_console_ends_a_supervised_run() {
+        start();
+
+        follow.stopIfSupervised("The operator no longer holds control");
+
+        assertFalse(follow.isActive());
+        assertEquals("The operator no longer holds control", ending());
+    }
+
+    @Test
+    void does_not_turn_again_what_it_turned_while_a_picture_was_looked_at() {
+        List<FaceTag> toTheSide = List.of(Scene.matched(new FaceBox(0.80f, 0.20f, 0.86f, 0.28f), ADA_PERSON));
+        start();
+        follow.observe(toTheSide, List.of(), now);
+        long takenAt = now;
+        follow.observe(toTheSide, List.of(), takenAt);
+        supervise(STEP_MS, () -> {
+        });
+        double first = robot.angular;
+        assertTrue(first < 0, "turns right, angular " + first);
+        supervise(7 * STEP_MS, () -> {
+        });
+        double almostThere = robot.angular;
+
+        // The same picture again, as a slow look would deliver it.
+        follow.observe(toTheSide, List.of(), takenAt);
+        supervise(STEP_MS, () -> {
+        });
+
+        assertTrue(Math.abs(robot.angular) <= Math.abs(almostThere),
+                "first " + first + ", before " + almostThere + ", after " + robot.angular);
+    }
+
+    @Test
+    void finishes_the_turn_but_does_not_drive_when_a_look_misses_the_person() {
+        List<FaceTag> toTheSide = List.of(Scene.matched(new FaceBox(0.80f, 0.20f, 0.86f, 0.28f), ADA_PERSON));
+        start();
+        follow.observe(toTheSide, List.of(), now);
+        follow.observe(toTheSide, List.of(), now);
+        supervise(STEP_MS, () -> {
+        });
+
+        supervise(STEP_MS, this::seeNobody);
+
+        assertTrue(robot.angular < 0, "still turning right, angular " + robot.angular);
+        assertEquals(0, robot.linear);
+    }
+
+    @Test
+    void turns_on_the_spot_for_a_person_to_the_side_and_drives_once_facing_them() {
+        List<FaceTag> toTheSide = List.of(Scene.matched(new FaceBox(0.72f, 0.20f, 0.78f, 0.28f), ADA_PERSON));
+        start();
+        follow.observe(toTheSide, List.of(), now);
+        follow.observe(toTheSide, List.of(), now);
+
+        supervise(STEP_MS, () -> {
+        });
+        assertEquals(0, robot.linear);
+        assertTrue(Math.abs(robot.angular) >= Steering.MIN_PIVOT_ANGULAR, "angular " + robot.angular);
+
+        // No new picture: it knows from its own turning that it now faces them.
+        supervise(6 * STEP_MS, () -> {
+        });
+        assertTrue(robot.linear > 0, "linear " + robot.linear);
     }
 
     @Test

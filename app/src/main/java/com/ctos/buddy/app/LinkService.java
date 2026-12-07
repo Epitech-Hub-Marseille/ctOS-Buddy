@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.widget.Toast;
 import com.ctos.buddy.R;
 import com.ctos.buddy.link.Enrollment;
 import com.ctos.buddy.link.ServerAddress;
@@ -35,6 +36,7 @@ public class LinkService extends Service {
     private static final String ACTION_HANG_UP = "com.ctos.buddy.HANG_UP";
     private static final String ACTION_START_RECOGNITION = "com.ctos.buddy.START_RECOGNITION";
     private static final String ACTION_STOP_RECOGNITION = "com.ctos.buddy.STOP_RECOGNITION";
+    private static final String ACTION_FOLLOW = "com.ctos.buddy.FOLLOW";
     private static final String EXTRA_ADDRESS = "address";
     private static final String EXTRA_PERSON = "person";
 
@@ -80,6 +82,11 @@ public class LinkService extends Service {
         return new Intent(context, LinkService.class).setAction(isOn ? ACTION_START_RECOGNITION : ACTION_STOP_RECOGNITION);
     }
 
+    /** The person at the robot pressed Follow under a name in the recognition view. */
+    static Intent follow(Context context, String personId) {
+        return new Intent(context, LinkService.class).setAction(ACTION_FOLLOW).putExtra(EXTRA_PERSON, personId);
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(NOTIFICATION_ID, buildNotification());
@@ -103,6 +110,8 @@ public class LinkService extends Service {
             session.hangUp();
         } else if (ACTION_START_RECOGNITION.equals(action)) {
             session.startRecognitionOnRobot();
+        } else if (ACTION_FOLLOW.equals(action)) {
+            followOnRobot(intent.getStringExtra(EXTRA_PERSON));
         } else if (ACTION_STOP_RECOGNITION.equals(action)) {
             session.stopRecognitionOnRobot();
         }
@@ -121,6 +130,13 @@ public class LinkService extends Service {
         }
         network.shutdownNow();
         super.onDestroy();
+    }
+
+    private void followOnRobot(String personId) {
+        String refusal = session.followOnRobot(personId);
+        if (refusal != null) {
+            Toast.makeText(this, refusal, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void restartSession() {

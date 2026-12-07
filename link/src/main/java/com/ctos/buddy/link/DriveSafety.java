@@ -8,6 +8,8 @@ package com.ctos.buddy.link;
 public final class DriveSafety {
     /** Console sends live control at about 10 Hz. Several missed commands mean a lost operator. */
     public static final long COMMAND_TIMEOUT_MS = 500;
+    /** The most the wheels of the robot take. Higher than live drive, or a person leaves the picture. */
+    public static final double MAX_FOLLOW_ANGULAR_SPEED = 1.4;
 
     private long lastCommandAtMs = -1;
     private boolean moving = false;
@@ -24,6 +26,14 @@ public final class DriveSafety {
     public double[] onDrive(double linear, double angular, long nowMs) {
         double safeLinear = clamp(linear, ActionDefinitions.MAX_LINEAR_SPEED);
         double safeAngular = clamp(angular, ActionDefinitions.MAX_ANGULAR_SPEED);
+        onCommand(safeLinear != 0 || safeAngular != 0, nowMs);
+        return new double[] {safeLinear, safeAngular};
+    }
+
+    /** Like onDrive, for following, which may turn faster than an operator. */
+    public double[] onFollow(double linear, double angular, long nowMs) {
+        double safeLinear = clamp(linear, ActionDefinitions.MAX_LINEAR_SPEED);
+        double safeAngular = clamp(angular, MAX_FOLLOW_ANGULAR_SPEED);
         onCommand(safeLinear != 0 || safeAngular != 0, nowMs);
         return new double[] {safeLinear, safeAngular};
     }

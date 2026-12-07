@@ -39,6 +39,7 @@ final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
     private static final float TURN_SPEED_DEGREES_PER_SECOND = 60f;
     private static final float MOVE_SPEED_METERS_PER_SECOND = 0.3f;
     private static final float MAX_ACCELERATION = 0.5f;
+    private static final float FOLLOW_ACCELERATION = 1.2f;
     private static final String WHEEL_MOVE_FINISHED = "WHEEL_MOVE_FINISHED";
     private static final String ACK_OK = "OK";
     private static final String YAW_FINISHED = "NO_MOVE_FINISHED";
@@ -159,7 +160,16 @@ final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
     }
 
     @Override
-    public void drive(final double linear, final double angular) {
+    public void drive(double linear, double angular) {
+        sendSpeeds(linear, angular, MAX_ACCELERATION);
+    }
+
+    @Override
+    public void driveFollowing(double linear, double angular) {
+        sendSpeeds(linear, angular, FOLLOW_ACCELERATION);
+    }
+
+    private void sendSpeeds(double linear, double angular, float acceleration) {
         if (!wheelsEnabled) {
             // The first command only enables the motors, the stream carries on 100 ms later.
             ensureWheels(new Runnable() {
@@ -171,7 +181,7 @@ final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
         }
         // SDK 2.4.4 takes an IUsbCommadRsp here, not the TaskCallback printed in the user guide.
         // Units follow the guide: m/s and rad/s, like the drive action of the contract.
-        BuddySDK.USB.setBuddySpeed((float) linear, (float) angular, MAX_ACCELERATION, new IUsbCommadRsp.Stub() {
+        BuddySDK.USB.setBuddySpeed((float) linear, (float) angular, acceleration, new IUsbCommadRsp.Stub() {
             @Override
             public void onSuccess(String message) {
             }

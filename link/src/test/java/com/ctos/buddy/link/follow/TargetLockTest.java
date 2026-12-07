@@ -39,6 +39,31 @@ class TargetLockTest {
     }
 
     @Test
+    void keeps_hold_of_a_body_that_moved_a_stride() {
+        lockOn();
+
+        assertNotNull(seeBodies(1_000, Scene.BODY_A_STRIDE_ON));
+    }
+
+    @Test
+    void keeps_the_body_when_somebody_at_another_distance_crosses_it() {
+        lockOn();
+
+        Target target = seeBodies(1_000, Scene.DISTANT_BODY, BODY_A_STEP_ON);
+
+        assertEquals(BODY_A_STEP_ON, target.box);
+    }
+
+    @Test
+    void keeps_the_body_when_it_is_missed_in_a_picture_of_the_face() {
+        lockOn();
+
+        lock.find(List.of(Scene.matched(FAR_FACE, ADA_PERSON)), List.of(), 0, 1_000);
+
+        assertNotNull(seeBodies(1_500, BODY));
+    }
+
+    @Test
     void never_takes_a_body_without_having_matched_the_face() {
         assertNull(seeBodies(0, BODY));
     }

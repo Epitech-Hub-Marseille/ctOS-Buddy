@@ -64,7 +64,7 @@ final class AnnotatedVideo implements AutoCloseable {
         Canvas canvas = surface.lockHardwareCanvas();
         try {
             RectF whole = new RectF(0, 0, LinkConstants.VIDEO_WIDTH, LinkConstants.VIDEO_HEIGHT);
-            overlay.draw(canvas, whole, frame, false);
+            overlay.draw(canvas, whole, frame);
         } finally {
             surface.unlockCanvasAndPost(canvas);
         }
