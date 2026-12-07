@@ -473,14 +473,22 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/text_consent"
+            <!-- Scrolls when the text does not fit, so Decline and Accept stay on the screen. -->
+            <ScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="@string/consent_text"
-                android:textColor="@color/ink"
-                android:textSize="9sp" />
+                android:layout_weight="1"
+                android:fadeScrollbars="false">
+
+                <TextView
+                    android:id="@+id/text_consent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/consent_text"
+                    android:textColor="@color/ink"
+                    android:textSize="9sp" />
+            </ScrollView>
 
             <LinearLayout
                 android:layout_width="match_parent"

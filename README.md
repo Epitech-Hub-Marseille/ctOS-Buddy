@@ -109,7 +109,7 @@ The robot plays short tones for buttons and modes, and spoken announcements the 
 
 The console's ctZNOS tab enrols people who press Accept on the robot screen, so that the robot can recognise them (`docs/decisions/0009-recognising-people.md`). A server with the `vision` service recognises for it, much faster, and the robot falls back to itself without it (`docs/decisions/0013-central-recognition.md`). An enrolled person can be followed for up to 3 minutes, while the operator watches or from the Follow button under their name in the recognition view on the robot (`docs/decisions/0011-following.md`). Given a SIP account in the console, the robot registers an extension and answers calls after a warning (`docs/decisions/0010-telephone.md`).
 
-The neck pad and the zoom buttons live in the console (`ctOS`, device page). The other orders get their forms from the capability report. See `docs/decisions/0005-controls.md`, and `docs/sdk-capabilities.md` for what the robot offers beyond this.
+The neck pad and the zoom buttons live in the console (`ctOS`, control page). The other orders get their forms from the capability report. See `docs/decisions/0005-controls.md`, and `docs/sdk-capabilities.md` for what the robot offers beyond this.
 
 ## Not verified yet
 
