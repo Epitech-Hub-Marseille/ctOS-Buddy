@@ -168,6 +168,8 @@ public final class DeviceLinkClient implements VideoSender.Link {
         if (Enrolments.ACCEPTED.equals(outcome)) {
             // The consent text of this app covers the profile card.
             payload.addProperty("showsCard", true);
+            // It also says that fixed cameras recognise the person.
+            payload.addProperty("coversCameras", true);
         }
         if (photo != null) {
             payload.addProperty("photo", photo);
