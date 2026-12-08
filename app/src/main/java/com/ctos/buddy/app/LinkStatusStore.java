@@ -24,6 +24,9 @@ final class LinkStatusStore {
 
         /** A new picture of the recognition view. Everything else is unchanged. */
         void onRecognitionPicture(RecognitionFrame frame);
+
+        /** Something happened that leaves no lasting state, the screen must leave standby. */
+        void onWake();
     }
 
     private static final LinkStatusStore INSTANCE = new LinkStatusStore();
@@ -272,7 +275,14 @@ final class LinkStatusStore {
         publish();
     }
 
+    void wake() {
+        for (Listener listener : listeners) {
+            listener.onWake();
+        }
+    }
+
     void commandReceived(String action, boolean isLiveControl) {
+        wake();
         activity.commandReceived(action, isLiveControl);
         publish();
     }

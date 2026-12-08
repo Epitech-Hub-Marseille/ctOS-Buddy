@@ -96,7 +96,7 @@ wss.on("connection", (socket) => {
       } else if (message.type === "video.frame") {
         onFrame(message.payload);
       } else if (message.type === "capabilities.report") {
-        seen.capabilities = message.payload.protocol === "buddy.v1" && message.payload.actions.length === 19
+        seen.capabilities = message.payload.protocol === "buddy.v1" && message.payload.actions.length === 20
           && message.payload.video?.codec === "h264"
           && message.payload.screen?.maxImageBytes > 0
           && message.payload.audio?.sampleRate === 16000 && message.payload.audio.announcements === true

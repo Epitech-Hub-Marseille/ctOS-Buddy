@@ -41,11 +41,21 @@ public final class PeopleRegistry {
     public synchronized void replace(List<Person> people) {
         listed.clear();
         for (Person person : people) {
+            // A card is not carried over: the server sends it again after the list, and no longer
+            // does once it may not be shown.
             listed.put(person.id, person);
             justLearned.remove(person.id);
         }
         isListKnown = true;
-        store.save(new Gson().toJson(listed.values().toArray(new Person[0])));
+        save();
+    }
+
+    public synchronized void addCard(String id, ProfileCard card) {
+        Person person = listed.get(id);
+        if (person != null) {
+            listed.put(id, person.withCard(card));
+            save();
+        }
     }
 
     /** The server was removed or revoked this robot: nobody's face may stay. */
@@ -81,6 +91,7 @@ public final class PeopleRegistry {
         if (!isListKnown()) {
             return;
         }
+        dropExpired();
         List<String> labels = faces.labels();
         // From the end, so a removal does not move the faces still to be checked.
         for (int index = labels.size() - 1; index >= 0; index--) {
@@ -124,6 +135,17 @@ public final class PeopleRegistry {
             seen.add(unknown == 1 ? "1 unknown face" : unknown + " unknown faces");
         }
         return seen.isEmpty() ? "No face seen" : "Seen: " + String.join(", ", seen);
+    }
+
+    /** The card of an expired consent, with its photo, must not stay either, also while the server is out of reach. */
+    private synchronized void dropExpired() {
+        if (listed.values().removeIf(person -> person.expiresAtMs <= clock.getAsLong())) {
+            save();
+        }
+    }
+
+    private void save() {
+        store.save(new Gson().toJson(listed.values().toArray(new Person[0])));
     }
 
     private synchronized boolean isListKnown() {

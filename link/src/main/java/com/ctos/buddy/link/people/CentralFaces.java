@@ -17,8 +17,11 @@ public final class CentralFaces {
 
     /** The link to the server. */
     public interface Sender {
-        /** @param personId set for a picture of someone being enrolled, null for a look */
-        boolean sendFacePicture(int ref, String personId, byte[] jpeg);
+        /**
+         * @param personId set for a picture of someone being enrolled, null for a look
+         * @param isFromVideo true for a picture of the video the console shows, which can then mark the faces
+         */
+        boolean sendFacePicture(int ref, String personId, byte[] jpeg, boolean isFromVideo);
     }
 
     private final Sender sender;
@@ -54,8 +57,17 @@ public final class CentralFaces {
 
     /** @return the faces the server found, empty for none, or null when it gave no answer */
     public List<FaceObservation> look(byte[] jpeg) throws FaceException {
+        return look(jpeg, false);
+    }
+
+    /** The same for a picture taken from the video as it is sent to the console. */
+    public List<FaceObservation> lookAtVideo(byte[] jpeg) throws FaceException {
+        return look(jpeg, true);
+    }
+
+    private List<FaceObservation> look(byte[] jpeg, boolean isFromVideo) throws FaceException {
         int asked = begin();
-        if (!sender.sendFacePicture(asked, null, jpeg)) {
+        if (!sender.sendFacePicture(asked, null, jpeg, isFromVideo)) {
             return missed();
         }
         return await();
@@ -64,7 +76,7 @@ public final class CentralFaces {
     /** A picture of someone who accepted to be enrolled. The server does not answer it. */
     public void offerSample(String personId, byte[] jpeg) {
         if (isOffered()) {
-            sender.sendFacePicture(begin(), personId, jpeg);
+            sender.sendFacePicture(begin(), personId, jpeg, false);
         }
     }
 

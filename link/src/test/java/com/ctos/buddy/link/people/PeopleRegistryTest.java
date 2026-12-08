@@ -1,5 +1,6 @@
 package com.ctos.buddy.link.people;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
@@ -87,5 +88,16 @@ class PeopleRegistryTest {
 
         assertEquals("Seen: Ada (admin), 2 unknown faces", line);
         assertEquals("No face seen", registry.describe(List.of()));
+    }
+
+    @Test
+    void forgetsACardUntilTheServerSendsItAgain() {
+        PeopleRegistry registry = new PeopleRegistry(new MemoryStore(), now::get);
+        registry.replace(List.of(new Person(ADA, "Ada", "admin", Long.MAX_VALUE)));
+        registry.addCard(ADA, new ProfileCard("Engineer", List.of(), List.of(), "/9j/AAAA"));
+        assertEquals("Engineer", registry.find(ADA).card.title);
+
+        registry.replace(List.of(new Person(ADA, "Ada", "admin", Long.MAX_VALUE)));
+        assertNull(registry.find(ADA).card);
     }
 }

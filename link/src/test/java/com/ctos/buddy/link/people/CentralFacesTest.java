@@ -20,7 +20,7 @@ class CentralFacesTest {
     private Boolean isFailing = false;
 
     private CentralFaces create() {
-        central = new CentralFaces((ref, personId, jpeg) -> {
+        central = new CentralFaces((ref, personId, jpeg, isFromVideo) -> {
             sent.add(personId == null ? "look" : personId);
             if (personId == null && isFailing != null) {
                 central.answer(ref, isFailing, Collections.singletonList(

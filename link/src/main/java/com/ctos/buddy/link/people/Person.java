@@ -7,11 +7,22 @@ public final class Person {
     /** admin, operator or normal. A label only, it grants nothing on the robot. */
     public final String role;
     public final long expiresAtMs;
+    /** Null until the server sends one, which it only does with the person's consent. */
+    public final ProfileCard card;
 
     public Person(String id, String name, String role, long expiresAtMs) {
+        this(id, name, role, expiresAtMs, null);
+    }
+
+    private Person(String id, String name, String role, long expiresAtMs, ProfileCard card) {
         this.id = id;
         this.name = name;
         this.role = role;
         this.expiresAtMs = expiresAtMs;
+        this.card = card;
+    }
+
+    Person withCard(ProfileCard newCard) {
+        return new Person(id, name, role, expiresAtMs, newCard);
     }
 }

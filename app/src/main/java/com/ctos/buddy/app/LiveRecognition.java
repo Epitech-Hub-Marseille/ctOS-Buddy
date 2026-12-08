@@ -19,9 +19,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 /**
- * One run of the recognition view. A look takes the vision service of the robot a good part of a
- * second when the server does not recognise for it, so faces are located and compared on this thread while PictureStream keeps the picture
- * moving with the latest names. The caller must hold the camera.
+ * One run of the recognition view. The server recognises the faces in pictures taken from the video,
+ * which keeps its rate. While following, the robot needs its vision service to find bodies, so the
+ * camera goes to it and PictureStream shows its pictures instead.
  */
 final class LiveRecognition {
     private static final String TAG = "LiveRecognition";
@@ -30,11 +30,16 @@ final class LiveRecognition {
     /** While following, the robot moves on what is seen, so it looks again sooner. */
     private static final long FOLLOWING_PAUSE_MS = 30;
     private static final long SCORE_LOG_MS = 2_000;
+    /** Between two looks at the video: each sends about 100 KB beside it. */
+    private static final long VIDEO_PAUSE_MS = 400;
+    private static final long SILENT_PAUSE_MS = 1_000;
+    private static final int SINGLE_LOOK_ATTEMPTS = 5;
 
     private final PeopleRegistry registry;
     private final AtomicReference<List<FaceTag>> tags = new AtomicReference<>(Collections.emptyList());
     private final Follow follow;
     private final CentralFaces central;
+    private final VideoRecognition video;
     private long scoresLoggedAt;
     private long followLoggedAt;
 
@@ -42,6 +47,7 @@ final class LiveRecognition {
         this.registry = registry;
         this.follow = follow;
         this.central = central;
+        video = new VideoRecognition(central);
     }
 
     /** The faces as last seen, for an operator who asks who is there. */
@@ -51,16 +57,75 @@ final class LiveRecognition {
 
     /** Returns when the view is no longer wanted, or the app left the screen. */
     void run(CameraStreamer stream, String operator, BooleanSupplier isWanted) throws FaceException {
+        BooleanSupplier isRunning = () -> isWanted.getAsBoolean() && RobotHost.current() != null;
+        try {
+            while (isRunning.getAsBoolean()) {
+                if (follow.isActive()) {
+                    CameraLoan.use(stream, () -> {
+                        runOnVisionCamera(stream, operator, () -> isRunning.getAsBoolean() && follow.isActive());
+                        return null;
+                    });
+                } else {
+                    runOnVideo(stream, operator, () -> isRunning.getAsBoolean() && !follow.isActive());
+                }
+            }
+        } finally {
+            tags.set(Collections.emptyList());
+        }
+    }
+
+    /** One look at the video for an operator who asks who is there, without the view on the screen. */
+    List<FaceTag> lookOnce(CameraStreamer stream) throws FaceException {
+        LinkStatusStore status = LinkStatusStore.get();
+        stream.setRecognising(true);
+        status.setFacesActive(true);
+        try {
+            for (int attempt = 0; attempt < SINGLE_LOOK_ATTEMPTS; attempt++) {
+                List<FaceObservation> seen = video.look();
+                if (seen != null && !seen.isEmpty()) {
+                    return new FaceTracker(registry).update(seen, SystemClock.elapsedRealtime());
+                }
+                BuddyFaces.pause(VIDEO_PAUSE_MS);
+            }
+            return Collections.emptyList();
+        } finally {
+            status.setFacesActive(false);
+            stream.setRecognising(false);
+        }
+    }
+
+    private void runOnVideo(CameraStreamer stream, String operator, BooleanSupplier isRunning) throws FaceException {
+        LinkStatusStore status = LinkStatusStore.get();
+        FaceTracker tracker = new FaceTracker(registry);
+        stream.setRecognising(true);
+        status.setFacesActive(true);
+        try {
+            while (isRunning.getAsBoolean()) {
+                List<FaceObservation> seen = video.look();
+                long now = SystemClock.elapsedRealtime();
+                tags.set(tracker.update(seen != null ? seen : Collections.emptyList(), now));
+                status.setRecognitionPicture(RecognitionFrame.live(tags.get(), operator, seen == null));
+                if (seen != null) {
+                    logScores(seen, now);
+                }
+                BuddyFaces.pause(seen != null ? VIDEO_PAUSE_MS : SILENT_PAUSE_MS);
+            }
+        } finally {
+            status.setFacesActive(false);
+            stream.setRecognising(false);
+        }
+    }
+
+    private void runOnVisionCamera(CameraStreamer stream, String operator, BooleanSupplier isRunning)
+            throws FaceException {
         BuddyFaces faces = new BuddyFaces(central);
         faces.startCamera();
-        BooleanSupplier isRunning = () -> isWanted.getAsBoolean() && RobotHost.current() != null;
         PictureStream pictures = new PictureStream(stream, operator, tags, follow, isRunning);
         pictures.start();
         try {
             recognise(faces, isRunning);
         } finally {
             pictures.stop();
-            tags.set(Collections.emptyList());
         }
     }
 

@@ -30,6 +30,7 @@ import com.ctos.buddy.link.people.EnrolmentRequest;
 import com.ctos.buddy.link.people.Enrolments;
 import com.ctos.buddy.link.people.FaceObservation;
 import com.ctos.buddy.link.people.Person;
+import com.ctos.buddy.link.people.ProfileCard;
 import com.ctos.buddy.link.phone.PhoneAccount;
 import com.ctos.buddy.link.phone.PhoneStatus;
 import com.ctos.buddy.link.sound.Effect;
@@ -150,9 +151,9 @@ final class LinkSession {
         }
     }
 
-    private boolean sendFacePicture(int ref, String personId, byte[] jpeg) {
+    private boolean sendFacePicture(int ref, String personId, byte[] jpeg, boolean isFromVideo) {
         DeviceLinkClient link = client;
-        return link != null && link.sendFacePicture(ref, personId, jpeg);
+        return link != null && link.sendFacePicture(ref, personId, jpeg, isFromVideo);
     }
 
     private void checkPeopleAndPhone() {
@@ -445,6 +446,11 @@ final class LinkSession {
         }
 
         @Override
+        public void setProfileStyle(boolean isProfiler) {
+            new ProfileStyleSettings(context).setProfiler(isProfiler);
+        }
+
+        @Override
         public void setSounds(SoundMode mode) {
             sounds.setMode(mode);
         }
@@ -598,6 +604,7 @@ final class LinkSession {
 
         @Override
         public void onAnnouncement(byte[] pcm) {
+            report(status::wake);
             sounds.announce(pcm);
         }
 
@@ -629,6 +636,11 @@ final class LinkSession {
         @Override
         public void onPeople(List<Person> listed) {
             report(() -> people.replace(listed));
+        }
+
+        @Override
+        public void onPersonCard(String personId, ProfileCard card) {
+            report(() -> people.addCard(personId, card));
         }
 
         @Override

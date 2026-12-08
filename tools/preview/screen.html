@@ -153,6 +153,26 @@
     <div style="position:absolute;left:0;right:0;bottom:20px;text-align:center;color:#fff;font-size:18px"><span style="background:#050608cc;padding:8px">Started by Camille Martin from the console</span></div>
     <span class="button" style="position:absolute;right:16px;bottom:16px">Close</span></div>${recording}`;
 
+  const tag = (text, color, ink) => `<span style="display:inline-block;background:${color};color:${ink};font-size:20px;font-weight:700;padding:4px 8px">#${text}</span>`;
+  const card = `<div style="position:absolute;left:384px;top:200px;width:496px;background:#262626;border-left:8px solid #3DDC97;padding:16px;color:#fff;font-size:24px;font-weight:700">
+    <div style="display:flex"><div style="width:104px;height:104px;background:#3a3a3a;margin-right:16px;flex:none"><svg width="100%" height="100%" viewBox="0 0 10 10" stroke="#FF2D2D" stroke-width="0.8"><path d="M2 2L8 8M8 2L2 8"/></svg></div><div><div style="font-size:34px">Ada Martin</div>
+    <div style="color:#9b9b9b">Engineer</div><div style="color:#3DDC97;font-size:20px">IN VIEW</div></div></div>
+    <div style="display:flex;justify-content:space-between;margin-top:16px"><span style="color:#9b9b9b">Role</span><span>Admin</span></div>
+    <div style="color:#9b9b9b;margin:8px 0">Departments</div>${tag("RESEARCH", "#A24BFF", "#fff")}
+    <div style="color:#9b9b9b;margin:8px 0">Clearance</div><span style="display:inline-block;border:3px solid #F2CC2F;font-size:20px;padding:2px 8px"><span style="color:#F2CC2F">S</span> <span style="color:#9b9b9b">Secret</span></span>
+    <div class="button" style="position:absolute;top:100%;left:16px;margin:6px 0 0;min-width:0;width:104px;padding:20px 0;font-size:20px;background:#f2cc2f">FOLLOW</div></div>`;
+  const profileCard = `<div style="position:absolute;inset:0;background:#000"><svg width="1280" height="800" fill="none"><rect x="107" width="1066" height="800" fill="#2a3650"/>
+    <ellipse cx="310" cy="330" rx="52" ry="68" fill="#8b93a7"/><rect x="250" y="256" width="120" height="150" stroke="#f2cc2f" stroke-width="5"/></svg>${card}</div>${recording}`;
+
+  const strip = (text, white, size = 24, mark = "") => `<div style="display:table;background:${white ? "#fff" : "#000"};color:${white ? "#000" : "#fff"};font-size:${size}px;line-height:${Math.round(size * 1.4)}px;padding:0 8px;${mark ? `border-left:10px solid ${mark}` : ""}">${text}</div>`;
+  const profiler = `<div style="position:absolute;inset:0;background:#000"><svg width="1280" height="800" fill="none"><rect x="107" width="1066" height="800" fill="#2a3650"/>
+    <ellipse cx="310" cy="330" rx="52" ry="68" fill="#8b93a7"/><rect x="250" y="256" width="120" height="150" stroke="#f2cc2f" stroke-width="5"/></svg>
+    <div style="position:absolute;left:390px;top:220px">${strip("ctOS_Profiler", false)}
+    <div style="display:flex;margin-top:6px;align-items:flex-start"><div style="width:160px;height:160px;border:6px solid #000;background:#3a3a3a;margin-right:6px"><svg width="100%" height="100%" viewBox="0 0 10 10" stroke="#FF2D2D" stroke-width="0.8"><path d="M2 2L8 8M8 2L2 8"/></svg></div>
+    <div>${strip("Martin, Ada", true, 30)}${strip("Engineer", true, 30)}${strip("Role: admin", false)}${strip("Research", false)}${strip("S Secret", false, 24, "#F2CC2F")}</div></div>
+    <div class="button" style="margin:0;position:absolute;top:208px;left:0;min-width:0;width:160px;background:#f2cc2f;padding:20px 0">FOLLOW</div></div>
+    <span class="button" style="position:absolute;right:16px;bottom:16px">Close</span></div>${recording}`;
+
   const following = recognising
     .replace("</svg>", '<rect x="215" y="230" width="270" height="540" stroke="#f2cc2f" stroke-width="5" stroke-dasharray="24 12"/><text x="215" y="216" fill="#f2cc2f" font-size="28" font-weight="700">FOLLOWING</text></svg>')
     .replace("Started by Camille Martin from the console", "Following Ada Martin for Camille Martin. Touch my head to stop")
@@ -163,7 +183,11 @@
     key: "5CCC F244 7AD1 5DAE AE8E 72B9 737F A20D<br>1B13 50AB 33F0 9C41 77D2 0E86 B4A1 29FD" };
   const registered = { ...unregistered, device: "dev-4f2a9c01d7e3" };
 
+  const standby = `<div class="center" style="flex-direction:column"><img src="${brand}ctos_wordmark.png" width="408" height="104" alt="ctOS">
+    <div style="margin-top:48px;min-width:320px;text-align:center;background:var(--window);color:var(--ink);padding:16px;font-size:28px;font-weight:700">Standing-By</div></div>`;
+
   document.write({
+    standby,
     starting: connect({ ...empty, phase: "Starting", detail: "" }),
     setup: pairing({ host: '<span style="color:var(--soft)">ctos.example.org</span>', key: "-", button: "Setup required",
       detail: "Type the address of the ctOS server in Host" }),
@@ -183,6 +207,8 @@
     controlled: override(log) + recording,
     consent,
     recognising,
+    profileCard,
+    profiler,
     following,
     finding,
     enrolled,

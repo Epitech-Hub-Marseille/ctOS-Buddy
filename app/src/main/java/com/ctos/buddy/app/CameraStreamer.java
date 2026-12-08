@@ -7,6 +7,7 @@ import android.util.Log;
 import com.ctos.buddy.link.CameraZoom;
 import com.ctos.buddy.link.DeviceLinkClient;
 import com.ctos.buddy.link.Holds;
+import com.ctos.buddy.link.LinkConstants;
 import com.ctos.buddy.link.VideoSender;
 import java.io.IOException;
 import java.util.Locale;
@@ -15,9 +16,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Streams the camera over the link while someone watches in the console. It borrows the wide angle
- * camera from the Vision service and gives it back afterwards. The red recording dot on screen
- * follows setCameraActive, which is true from start to stop, so the camera cannot run without it.
+ * Runs the camera while someone watches in the console, to which it is streamed, or while the
+ * recognition view looks at it. It borrows the wide angle camera from the Vision service and gives it
+ * back afterwards. The red recording dot on screen follows setCameraActive and setFacesActive, which
+ * cover both uses, so the camera cannot run without it.
  */
 final class CameraStreamer {
     private static final String TAG = "CameraStreamer";
@@ -32,6 +34,8 @@ final class CameraStreamer {
     /** Taken by whoever uses the camera: the stream, or face recognition. */
     private final Semaphore use = new Semaphore(1);
     private Thread worker;
+    private volatile boolean isWatched;
+    private boolean isRecognising;
     /** The last stopped worker, which may still be closing the camera. */
     private Thread previousWorker;
 
@@ -41,34 +45,47 @@ final class CameraStreamer {
         this.zoom = zoom;
     }
 
-    /** Starts streaming. When already running, another watcher joined and needs a key picture. */
-    synchronized void start(final int framesPerSecond) {
-        if (worker != null) {
-            isKeyPictureWanted.set(true);
+    /** Starts streaming. When already streaming, another watcher joined and needs a key picture. */
+    synchronized void start(int framesPerSecond) {
+        isKeyPictureWanted.set(true);
+        if (isWatched) {
             return;
         }
-        final Thread closing = previousWorker;
-        worker = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                stream(framesPerSecond, closing);
-            }
-        }, "camera-streamer");
-        worker.setDaemon(true);
-        worker.start();
+        isWatched = true;
+        runWhileNeeded(framesPerSecond);
         LinkStatusStore.get().setCameraActive(true);
         LinkStatusStore.get().addEvent("Camera on");
     }
 
     synchronized void stop() {
-        if (worker == null) {
+        if (!isWatched) {
             return;
         }
-        worker.interrupt();
-        previousWorker = worker;
-        worker = null;
+        isWatched = false;
+        runWhileNeeded(LinkConstants.VIDEO_MAX_FPS);
         LinkStatusStore.get().setCameraActive(false);
         LinkStatusStore.get().addEvent("Camera off");
+    }
+
+    /** Keeps the camera running for the recognition view, with or without somebody watching. */
+    synchronized void setRecognising(boolean recognising) {
+        isRecognising = recognising;
+        runWhileNeeded(LinkConstants.VIDEO_MAX_FPS);
+    }
+
+    /** Starts the camera thread when it is first needed and ends it when it no longer is. */
+    private void runWhileNeeded(int framesPerSecond) {
+        boolean isNeeded = isWatched || isRecognising;
+        if (isNeeded && worker == null) {
+            Thread closing = previousWorker;
+            worker = new Thread(() -> stream(framesPerSecond, closing), "camera-streamer");
+            worker.setDaemon(true);
+            worker.start();
+        } else if (!isNeeded && worker != null) {
+            worker.interrupt();
+            previousWorker = worker;
+            worker = null;
+        }
     }
 
     /** While held the camera is left to the Vision service, a running stream resumes afterwards. */
@@ -86,8 +103,8 @@ final class CameraStreamer {
     }
 
     /** True from start to stop: somebody in the console wants to see. */
-    synchronized boolean isRequested() {
-        return worker != null;
+    boolean isRequested() {
+        return isWatched;
     }
 
     /** For pictures drawn by the recognition view, sent like those of the camera while someone watches. */
@@ -193,6 +210,9 @@ final class CameraStreamer {
 
         @Override
         public void onPicture(byte[] accessUnit, boolean isKey) {
+            if (!isWatched) {
+                return; // the camera only runs for the recognition view
+            }
             VideoSender.Outcome outcome = sender.send(accessUnit, isKey);
             if (outcome == VideoSender.Outcome.SENT) {
                 if (totalSent == 0) {

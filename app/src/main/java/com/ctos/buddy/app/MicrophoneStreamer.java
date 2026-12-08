@@ -81,6 +81,11 @@ final class MicrophoneStreamer {
                 return "Microphone unavailable";
             }
             recorder.startRecording();
+            // startRecording does not throw when Android refuses, for example while another program
+            // has the microphone. Reading then returns nothing at once, over and over.
+            if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+                return "Microphone unavailable";
+            }
             LinkStatusStore.get().setMicrophoneActive(true);
             return send(recorder);
         } catch (RuntimeException error) {
@@ -100,7 +105,7 @@ final class MicrophoneStreamer {
         LevelLog level = new LevelLog();
         while (!Thread.currentThread().isInterrupted() && canRecord()) {
             int read = recorder.read(piece, 0, piece.length);
-            if (read < 0) {
+            if (read <= 0) { // a blocking read only returns nothing when recording has stopped
                 return "Microphone failed with code " + read;
             }
             byte[] heard = Arrays.copyOf(piece, read);

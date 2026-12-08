@@ -14,6 +14,7 @@ import com.ctos.buddy.link.people.LearnedFace;
 import com.ctos.buddy.link.people.PeopleRegistry;
 import com.ctos.buddy.link.people.RecognitionMode;
 import com.ctos.buddy.link.people.Person;
+import com.ctos.buddy.link.people.ProfileCard;
 import com.ctos.buddy.link.people.Sighting;
 import com.ctos.buddy.link.sound.Effect;
 import com.google.gson.JsonObject;
@@ -89,6 +90,10 @@ final class PeopleFeature {
     void replace(List<Person> people) {
         registry.replace(people);
         worker.execute(this::cleanUp);
+    }
+
+    void addCard(String personId, ProfileCard card) {
+        registry.addCard(personId, card);
     }
 
     void forgetEveryone() {
@@ -213,7 +218,10 @@ final class PeopleFeature {
                 return;
             }
             try {
-                String found = registry.describe(faces.look());
+                // The server recognises in the video. Only without it does the robot look itself.
+                String found = central.isOffered()
+                        ? PeopleRegistry.describeTags(live.lookOnce(camera.get()))
+                        : registry.describe(faces.look());
                 status.addEvent(found);
                 completion.succeed(found);
             } catch (FaceException error) {
@@ -258,10 +266,7 @@ final class PeopleFeature {
         String ending = "The app left the screen";
         status.setRecognition(RecognitionFrame.starting(operator));
         try {
-            CameraLoan.use(stream, () -> {
-                live.run(stream, operator, isWanted::get);
-                return null;
-            });
+            live.run(stream, operator, isWanted::get);
         } catch (FaceException error) {
             ending = error.getMessage();
         } finally {

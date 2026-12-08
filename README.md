@@ -34,7 +34,7 @@ The SIP phone can also be tried against a real telephone server, started in a co
 
 ## Screens
 
-`docs/screenshots/` has renders of each screen at the Buddy's 1280x800, from the first start to a remote override with its activity log and the REC dot, described in `docs/decisions/0003-screen.md`. They come from `tools/preview/screen.html`, a static copy of `activity_main.xml`, not from a device. Update the page when the layout changes.
+`docs/screenshots/` has renders of each screen at the Buddy's 1280x800, from the first start to a remote override with its activity log and the REC dot, described in `docs/decisions/0003-screen.md`. The recognition view shows a profile card for a single recognised person (`ctos-api-contract` decision 0018). After a minute with nothing happening the screen stands by, and goes black 5 minutes later (`docs/decisions/0014-standby.md`). They come from `tools/preview/screen.html`, a static copy of `activity_main.xml`, not from a device. Update the page when the layout changes.
 
 ## Try the robot logic on a JVM, without a robot
 
@@ -86,6 +86,7 @@ Use https in production: it is assumed when no scheme is typed. Plain `http://` 
 | `head` | live | Head speed |
 | `set_leds`, `leds_off` | order | Shoulder and heart LEDs |
 | `set_volume` | order | Speech volume, 0 to 300 % |
+| `set_profile_style` | order | Show recognised people as a card or as profiler strips |
 | `set_sounds` | order | Announcements and effects, effects only, or silence |
 | `return_to_base` | order | Drives to the charging station and parks |
 | `set_autopark` | order | Return by itself when idle and low on battery |

@@ -8,9 +8,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.graphics.Matrix;
+import android.graphics.SurfaceTexture;
+import android.view.Surface;
+import android.view.TextureView;
+import com.ctos.buddy.link.LinkConstants;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.animation.Animation;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -30,7 +37,8 @@ import java.util.List;
 /**
  * Status screen of the robot, in the style of the ctOS screens of Watch Dogs. Three states: a
  * connection window until the link is up, the robot profile while idle, and the override screen with
- * its activity log while someone controls the robot from the console.
+ * its activity log while someone controls the robot from the console. After a while with nothing
+ * happening, StandbyScreen covers them.
  *
  * The layout is fully opaque, so it covers BuddyCore's face (the guide says the face only shows
  * through a transparent app) and we deliberately do not call setViewAsFace. The screen only shows
@@ -44,6 +52,9 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
     private EditText hostField;
     private LinkStatus lastStatus;
     private boolean isTypingHost;
+    private StandbyScreen standby;
+    /** True from the touch that ends standby until the finger lifts. */
+    private boolean isWakingTouch;
 
     private final RobotAttachment<BuddyRobot> robotAttachment =
             new RobotAttachment<>(BuddyRobot::new, RobotHost::register, RobotHost::unregister);
@@ -52,6 +63,9 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        // A display switched off by Android would not pass the waking touch on. StandbyScreen protects it.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        standby = new StandbyScreen(getWindow());
         View recordingIndicator = findViewById(R.id.indicator_recording);
         blink = ObjectAnimator.ofFloat(recordingIndicator, View.ALPHA, 1f, 0.15f);
         blink.setDuration(RECORDING_BLINK_MS);
@@ -61,8 +75,52 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         setUpPairingControls();
         setUpWindowTabs();
         setUpCallAndConsentButtons();
+        setUpCameraPreview();
         askForPermissions();
         startForegroundService(new Intent(this, LinkService.class));
+    }
+
+    /**
+     * The camera turns the picture a quarter for the screen while the video sent to the console is
+     * already upright, so the preview comes out sideways and squeezed. This turns it back, a quarter
+     * counter-clockwise, and stretches it over the view again. Seen on the robot, not derived from the sensor data.
+     */
+    private static void turnPreviewUpright(TextureView preview, int width, int height) {
+        Matrix matrix = new Matrix();
+        matrix.setValues(new float[] {
+                0, (float) width / height, 0,
+                -(float) height / width, 0, height,
+                0, 0, 1});
+        preview.setTransform(matrix);
+    }
+
+    /** Hands the surface of the recognition view to the camera for as long as it exists. */
+    private void setUpCameraPreview() {
+        TextureView preview = findViewById(R.id.preview_camera);
+        preview.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override
+            public void onSurfaceTextureAvailable(SurfaceTexture texture, int width, int height) {
+                texture.setDefaultBufferSize(LinkConstants.VIDEO_WIDTH, LinkConstants.VIDEO_HEIGHT);
+                turnPreviewUpright(preview, width, height);
+                CameraFeed.get().setPreview(new Surface(texture));
+            }
+
+            @Override
+            public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {
+                texture.setDefaultBufferSize(LinkConstants.VIDEO_WIDTH, LinkConstants.VIDEO_HEIGHT);
+                turnPreviewUpright(preview, width, height);
+            }
+
+            @Override
+            public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
+                CameraFeed.get().setPreview(null);
+                return true;
+            }
+
+            @Override
+            public void onSurfaceTextureUpdated(SurfaceTexture texture) {
+            }
+        });
     }
 
     private void setUpWindowTabs() {
@@ -164,6 +222,7 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
     @Override
     protected void onStart() {
         super.onStart();
+        standby.start();
         LinkStatusStore.get().addListener(this);
     }
 
@@ -183,7 +242,23 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
     @Override
     protected void onStop() {
         LinkStatusStore.get().removeListener(this);
+        standby.stop();
         super.onStop();
+    }
+
+    /** The touch that wakes the screen goes no further: it must not press what was hidden. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            isWakingTouch = standby.isCovering();
+        }
+        standby.wake();
+        return isWakingTouch || super.dispatchTouchEvent(event);
+    }
+
+    @Override
+    public void onWake() {
+        runOnUiThread(standby::wake);
     }
 
     @Override
@@ -226,6 +301,14 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         renderConsent(status);
         renderCall(status.phone);
         renderRecording(status.cameraActive, status.microphoneActive);
+        standby.setInUse(isInUse(status));
+    }
+
+    /** Whatever the people near the robot must be able to see keeps the screen out of standby. */
+    private static boolean isInUse(LinkStatus status) {
+        return status.controller.active || status.cameraActive || status.microphoneActive || status.isParking
+                || status.phone.isRinging() || status.phone.isInCall() || status.enrolment != null
+                || status.progress != null || status.recognition != null;
     }
 
     private void renderRecognition(RecognitionFrame frame) {
@@ -247,6 +330,9 @@ public class MainActivity extends BuddyActivity implements LinkStatusStore.Liste
         } else {
             source = frame.operator == null ? getString(R.string.recognition_local)
                     : getString(R.string.recognition_remote, frame.operator);
+        }
+        if (frame.isServerSilent) {
+            source = getString(R.string.recognition_unanswered);
         }
         setText(R.id.text_recognition_source, source);
         setText(R.id.button_recognition_close,

@@ -122,7 +122,7 @@ public final class InteropMain {
             public void onServerRecognition(boolean isOffered) {
                 if (isOffered) {
                     // Sent from the callback only to keep the harness short, the app looks from its own thread.
-                    holder[0].sendFacePicture(LOOK_REF, null, new byte[FACE_BYTES]);
+                    holder[0].sendFacePicture(LOOK_REF, null, new byte[FACE_BYTES], false);
                 }
             }
 
@@ -131,6 +131,10 @@ public final class InteropMain {
                 if (ref == LOOK_REF && !isFailed && faces.size() == 1) {
                     robot.calls.add("faces:" + faces.get(0).sighting.label);
                 }
+            }
+
+            @Override
+            public void onPersonCard(String personId, com.ctos.buddy.link.people.ProfileCard card) {
             }
 
             @Override
@@ -171,6 +175,8 @@ public final class InteropMain {
                 boolean isKey = frame % 3 == 0;
                 video.send(syntheticPicture(isKey), isKey);
                 holder[0].sendAudio(new byte[LinkConstants.AUDIO_PIECE_BYTES]);
+                // A microphone that does not record reads nothing. The server drops a link that sends it.
+                holder[0].sendAudio(new byte[0]);
                 frame++;
             }
             Thread.sleep(200);

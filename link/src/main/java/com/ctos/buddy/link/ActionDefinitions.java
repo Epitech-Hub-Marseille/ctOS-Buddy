@@ -33,6 +33,9 @@ public final class ActionDefinitions {
     public static final String FOLLOW = "follow";
     public static final String KEEP = "keep";
     public static final String SET_SOUNDS = "set_sounds";
+    public static final String SET_PROFILE_STYLE = "set_profile_style";
+    public static final String CARD = "card";
+    public static final String PROFILER = "profiler";
     public static final String ON = "on";
     public static final String OFF = "off";
 
@@ -88,6 +91,8 @@ public final class ActionDefinitions {
         actions.add(action(SET_SOUNDS, "Robot sounds", "Announcements and effects the robot plays on its own", "order",
                 enumParam("mode", "What may be heard",
                         SoundMode.ALL.word, SoundMode.EFFECTS.word, SoundMode.OFF.word)));
+        actions.add(action(SET_PROFILE_STYLE, "Profile style", "How the robot shows a recognised person", "order",
+                enumParam("style", "Card, or profiler strips", CARD, PROFILER)));
         actions.add(action(HANG_UP, "Hang up", "Decline or end the phone call", "direct"));
         return actions;
     }

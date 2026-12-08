@@ -32,6 +32,8 @@ public final class PeopleAndPhoneCommands implements CommandHandler {
 
         void setSounds(SoundMode mode);
 
+        void setProfileStyle(boolean isProfiler);
+
         /** Cuts off what the robot is playing on its own account. */
         void silence();
     }
@@ -86,6 +88,9 @@ public final class PeopleAndPhoneCommands implements CommandHandler {
             case ActionDefinitions.SET_SOUNDS:
                 setSounds(command, completion);
                 break;
+            case ActionDefinitions.SET_PROFILE_STYLE:
+                setProfileStyle(command, completion);
+                break;
             case ActionDefinitions.STOP:
                 features.silence();
                 features.stopFollowing("Stopped by the operator");
@@ -105,6 +110,16 @@ public final class PeopleAndPhoneCommands implements CommandHandler {
             return;
         }
         features.setSounds(mode);
+        completion.succeed();
+    }
+
+    private void setProfileStyle(CommandRequest command, Completion completion) {
+        String style = command.text("style", "");
+        if (!ActionDefinitions.CARD.equals(style) && !ActionDefinitions.PROFILER.equals(style)) {
+            completion.fail("style must be card or profiler");
+            return;
+        }
+        features.setProfileStyle(ActionDefinitions.PROFILER.equals(style));
         completion.succeed();
     }
 

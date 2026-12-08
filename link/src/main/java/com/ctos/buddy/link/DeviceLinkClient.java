@@ -5,6 +5,8 @@ import com.ctos.buddy.link.people.EnrolmentRequest;
 import com.ctos.buddy.link.people.FaceBox;
 import com.ctos.buddy.link.people.FaceObservation;
 import com.ctos.buddy.link.people.Person;
+import com.ctos.buddy.link.people.Enrolments;
+import com.ctos.buddy.link.people.ProfileCard;
 import com.ctos.buddy.link.people.Sighting;
 import com.ctos.buddy.link.phone.PhoneAccount;
 import com.google.gson.JsonArray;
@@ -125,9 +127,10 @@ public final class DeviceLinkClient implements VideoSender.Link {
         return send("video.frame", payload);
     }
 
-    /** A piece of what the microphone hears. Dropped when the link is behind, like video. */
+    /** A piece of what the microphone hears. Dropped when empty, or when the link is behind, like video. */
     public boolean sendAudio(byte[] pcm) {
-        if (queuedBytes() > LinkConstants.VIDEO_MAX_QUEUED_BYTES) {
+        // The server refuses an empty piece and closes the link over it.
+        if (pcm.length == 0 || queuedBytes() > LinkConstants.VIDEO_MAX_QUEUED_BYTES) {
             return false;
         }
         JsonObject payload = new JsonObject();
@@ -136,7 +139,7 @@ public final class DeviceLinkClient implements VideoSender.Link {
     }
 
     /** A camera picture for the server to recognise, in as many parts as it needs. */
-    public boolean sendFacePicture(int ref, String personId, byte[] jpeg) {
+    public boolean sendFacePicture(int ref, String personId, byte[] jpeg, boolean isFromVideo) {
         String data = Base64.getEncoder().encodeToString(jpeg);
         for (int from = 0; from < data.length(); from += LinkConstants.FACE_PART_CHARS) {
             int to = Math.min(data.length(), from + LinkConstants.FACE_PART_CHARS);
@@ -147,6 +150,9 @@ public final class DeviceLinkClient implements VideoSender.Link {
             }
             payload.addProperty("data", data.substring(from, to));
             payload.addProperty("end", to == data.length());
+            if (isFromVideo) {
+                payload.addProperty("fromVideo", true);
+            }
             if (!send("face.picture", payload)) {
                 return false;
             }
@@ -159,6 +165,10 @@ public final class DeviceLinkClient implements VideoSender.Link {
         JsonObject payload = new JsonObject();
         payload.addProperty("personId", personId);
         payload.addProperty("outcome", outcome);
+        if (Enrolments.ACCEPTED.equals(outcome)) {
+            // The consent text of this app covers the profile card.
+            payload.addProperty("showsCard", true);
+        }
         if (photo != null) {
             payload.addProperty("photo", photo);
         }
@@ -255,6 +265,12 @@ public final class DeviceLinkClient implements VideoSender.Link {
             }
         }
 
+        /** Answers the server's goodbye. Without this the socket stays open and keeps sending into it. */
+        @Override
+        public void onClosing(WebSocket webSocket, int code, String reason) {
+            webSocket.close(NORMAL_CLOSE, null);
+        }
+
         @Override
         public void onClosed(WebSocket webSocket, int code, String reason) {
             handleClose(webSocket, code, "closed with code " + code);
@@ -340,6 +356,9 @@ public final class DeviceLinkClient implements VideoSender.Link {
             case "people.sync":
                 receivePeople(frame.payload);
                 break;
+            case "people.card":
+                receiveCard(frame.payload);
+                break;
             case "face.seen":
                 receiveFaces(frame.payload);
                 break;
@@ -422,6 +441,38 @@ public final class DeviceLinkClient implements VideoSender.Link {
         } catch (ClassCastException | IllegalStateException | NullPointerException | DateTimeParseException error) {
             listener.onCommandError("people", "Unreadable list of people");
         }
+    }
+
+    private void receiveCard(JsonObject payload) {
+        try {
+            JsonElement title = payload.get("title");
+            JsonElement photo = payload.get("photo");
+            ProfileCard card = new ProfileCard(title != null ? title.getAsString() : null,
+                    parseTexts(payload.getAsJsonArray("departments")), parseClearances(payload.getAsJsonArray("clearances")),
+                    photo != null ? photo.getAsString() : null);
+            listener.onPersonCard(payload.get("personId").getAsString(), card);
+        } catch (ClassCastException | IllegalStateException | NullPointerException error) {
+            listener.onCommandError("people", "Unreadable profile card");
+        }
+    }
+
+    private static List<ProfileCard.Clearance> parseClearances(JsonArray entries) {
+        List<ProfileCard.Clearance> clearances = new ArrayList<>();
+        for (JsonElement entry : entries) {
+            JsonObject fields = entry.getAsJsonObject();
+            JsonElement site = fields.get("site");
+            clearances.add(new ProfileCard.Clearance(fields.get("code").getAsString(), fields.get("name").getAsString(),
+                    fields.get("color").getAsString(), site != null ? site.getAsString() : null));
+        }
+        return clearances;
+    }
+
+    private static List<String> parseTexts(JsonArray entries) {
+        List<String> texts = new ArrayList<>();
+        for (JsonElement entry : entries) {
+            texts.add(entry.getAsString());
+        }
+        return texts;
     }
 
     /** An unreadable answer counts as a failed look, the robot then recognises by itself. */

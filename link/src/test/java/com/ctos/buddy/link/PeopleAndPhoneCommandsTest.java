@@ -56,6 +56,11 @@ class PeopleAndPhoneCommandsTest {
         }
 
         @Override
+        public void setProfileStyle(boolean isProfiler) {
+            done.add("profiler " + isProfiler);
+        }
+
+        @Override
         public void silence() {
             done.add("silenced");
         }
@@ -80,6 +85,14 @@ class PeopleAndPhoneCommandsTest {
         JsonObject params = new JsonObject();
         params.addProperty("mode", mode);
         commands.onCommand(new CommandRequest("c2", ActionDefinitions.RECOGNITION_VIEW, params, true), completion);
+    }
+
+    @Test
+    void changes_the_profile_style_and_refuses_an_unknown_one() throws Exception {
+        send(ActionDefinitions.SET_PROFILE_STYLE, "style", ActionDefinitions.PROFILER);
+        send(ActionDefinitions.SET_PROFILE_STYLE, "style", "poster");
+
+        assertEquals(List.of("profiler true", "ok", "failed"), done);
     }
 
     @Test

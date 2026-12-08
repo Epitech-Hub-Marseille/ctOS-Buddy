@@ -23,3 +23,26 @@ Recognition with the Vision service of the robot failed often: a face and its si
 
 ## Not verified
 The path is covered by tests and `scripts/interop.sh`. On the robot, two people were enrolled again and the server named them with scores of about 0.5 to 0.9. Not measured: the time of a look over Wi-Fi, how well the server names people in pictures of this camera, and following with it.
+
+## Recognising in the video
+- Context: the recognition view handed the camera to the Vision service, so the console got redrawn pictures at 20 a second or less instead of the 30 a second video.
+- The camera now stays with the app. A still is captured beside the video about twice a second, sent as JPEG (1280x960, quality 60, about 100 KB) and recognised by the server. The video is not marked: the console draws the boxes from `people.seen`, which carries them for pictures flagged `fromVideo`.
+- The robot screen shows the camera on a TextureView under the marks.
+- This replaces the fallback for the view and for `identify_people`: without an answer the view says that ctOS is not answering and names nobody. `identify_people` still looks on the robot when the server does not recognise at all.
+- Following still hands the camera to the Vision service, because only it finds bodies. The video drops to the redrawn pictures for the length of a run.
+- Rejected: keeping the fallback in the view, which means switching cameras and losing the video whenever the server is slow.
+- Trade-offs: a mark lags its face by up to a second on a moving person. The pictures share the link with the video.
+- Not verified: whether the camera of the robot accepts the three outputs, how the screen preview is oriented, and the rate while recognising.
+
+### The console draws the same card
+
+The video panel of the console draws the faces the server found with the card of the robot (`FaceBoxes`,
+rules in `lib/profilerCard.ts`): the photo or a red X, the name as "Surname, First", title, role,
+departments and clearances in their colors. Somebody the reader may not know (`restricted`) gets a red
+lock over television static instead of the photo, and red strips reading "Restricted, Restricted" and
+RESTRICTED. A face no profile answers to gets the static without a lock, "Profile not registered in
+ctZNOS" as the name, smaller to stay on one line, and "FACIAL RECOGNITION FAILED" as the title.
+
+The robot screen draws the same two cards (`ProfilerPainter.drawBlocked`). Restricted there means a known
+person who did not allow their card to be shown, so their name is no longer written on the robot screen
+either. These cards are drawn whatever style (card or profiler) the robot is set to.
