@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import com.ctos.buddy.R;
+import com.ctos.buddy.link.people.ProfilerScale;
 import com.ctos.buddy.link.people.FaceBox;
 import com.ctos.buddy.link.people.FaceTag;
 import java.util.List;
@@ -21,8 +22,6 @@ final class FaceOverlay {
     private static final float BUTTON_HEIGHT = 0.095f;
     private static final float BUTTON_MIN_WIDTH = 0.22f;
     private static final float BUTTON_TEXT_PER_WIDTH = 0.2f;
-    private static final float PROFILER_SCALE_FOR_TWO = 0.75f;
-    private static final float PROFILER_SCALE_FOR_MORE = 0.6f;
 
     private final int knownColor;
     private final int unknownColor;
@@ -83,15 +82,15 @@ final class FaceOverlay {
             drawFollowed(canvas, area, isMirrored ? frame.followedBox.mirrored() : frame.followedBox);
         }
         // Cards on the robot screen only, the console, which draws unmirrored, has the whole profile
-        // beside the video. The profiler shrinks to fit several people, the card is shown for one.
+        // beside the video. The profiler is sized after the face, the card is shown for one.
         long knownCount = frame.tags.stream().filter(FaceTag::isKnown).count();
         boolean hasCard = isMirrored && (isProfilerChosen ? knownCount > 0 : knownCount == 1);
         for (FaceTag tag : frame.tags) {
             drawTag(canvas, area, tag, isMirrored ? tag.box.mirrored() : tag.box);
             if (isMirrored && isBlocked(tag)) {
-                drawBlockedCard(canvas, area, tag, tag.box.mirrored(), frame.tags.size(), buttons);
+                drawBlockedCard(canvas, area, tag, tag.box.mirrored(), buttons);
             } else if (hasCard && tag.isKnown()) {
-                drawCard(canvas, area, tag, tag.box.mirrored(), knownCount, buttons);
+                drawCard(canvas, area, tag, tag.box.mirrored(), buttons);
             } else {
                 drawLabel(canvas, area, tag, isMirrored ? tag.box.mirrored() : tag.box, buttons);
             }
@@ -103,9 +102,9 @@ final class FaceOverlay {
         return !tag.isKnown() || tag.person.card == null;
     }
 
-    private void drawBlockedCard(Canvas canvas, RectF area, FaceTag tag, FaceBox box, int faceCount,
+    private void drawBlockedCard(Canvas canvas, RectF area, FaceTag tag, FaceBox box,
             List<FollowButton> buttons) {
-        float unit = area.height() * profilerScale(faceCount);
+        float unit = area.height() * ProfilerScale.of(box.bottom - box.top);
         float width = profiler.width(unit);
         float height = profiler.blockedHeight(unit);
         float[] button = profiler.blockedButtonPlace(unit);
@@ -154,10 +153,10 @@ final class FaceOverlay {
                 box.right * area.width(), box.bottom * area.height());
     }
 
-    private void drawCard(Canvas canvas, RectF area, FaceTag tag, FaceBox box, long knownCount,
+    private void drawCard(Canvas canvas, RectF area, FaceTag tag, FaceBox box,
             List<FollowButton> buttons) {
         CardPainter painter = isProfilerChosen ? profiler : card;
-        float unit = area.height() * (isProfilerChosen ? profilerScale(knownCount) : 1);
+        float unit = area.height() * (isProfilerChosen ? ProfilerScale.of(box.bottom - box.top) : 1);
         float width = painter.width(unit);
         float height = painter.height(tag.person, unit);
         float[] button = painter.buttonPlace(tag.person, unit);
@@ -172,13 +171,6 @@ final class FaceOverlay {
         if (buttons != null) {
             addButton(canvas, area, tag, new float[] {x + button[0], y + button[1], button[2]}, buttons);
         }
-    }
-
-    private static float profilerScale(long knownCount) {
-        if (knownCount <= 1) {
-            return 1;
-        }
-        return knownCount == 2 ? PROFILER_SCALE_FOR_TWO : PROFILER_SCALE_FOR_MORE;
     }
 
     /** @param place left, top and width of the button */
