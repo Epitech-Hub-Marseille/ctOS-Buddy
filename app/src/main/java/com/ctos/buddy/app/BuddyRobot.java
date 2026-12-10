@@ -141,8 +141,9 @@ final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
             move.run();
             return;
         }
-        float speed = (float) Math.copySign(TURN_SPEED_DEGREES_PER_SECOND, turnDegrees);
-        BuddySDK.USB.rotateBuddy(speed, (float) Math.abs(turnDegrees), new FinishedRsp(WHEEL_MOVE_FINISHED, move, completion));
+        // The SDK refuses a speed below zero ("angularSpeed should be strictly positive"), so the side is in the angle:
+        // positive turns left. A negative speed used to make every turn to the right fail.
+        BuddySDK.USB.rotateBuddy((float) TURN_SPEED_DEGREES_PER_SECOND, (float) turnDegrees, new FinishedRsp(WHEEL_MOVE_FINISHED, move, completion));
     }
 
     private void moveStraight(double forwardMeters, CommandHandler.Completion completion) {
@@ -150,8 +151,8 @@ final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
             completion.succeed();
             return;
         }
-        float speed = (float) Math.copySign(MOVE_SPEED_METERS_PER_SECOND, forwardMeters);
-        BuddySDK.USB.moveBuddy(speed, (float) Math.abs(forwardMeters), new FinishedRsp(WHEEL_MOVE_FINISHED, new Runnable() {
+        // As for turning, the SDK wants a positive speed and takes the direction from the sign of the distance.
+        BuddySDK.USB.moveBuddy((float) MOVE_SPEED_METERS_PER_SECOND, (float) forwardMeters, new FinishedRsp(WHEEL_MOVE_FINISHED, new Runnable() {
             @Override
             public void run() {
                 completion.succeed();
