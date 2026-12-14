@@ -12,6 +12,7 @@ import com.ctos.buddy.link.PlaybackQueue;
 final class Speaker {
     private static final String TAG = "Speaker";
     private static final long IDLE_WAIT_MS = 500;
+    private static final long REOPEN_DELAY_MS = 500;
     /** Speech after this much silence counts as a new utterance, worth one line in the activity log. */
     private static final long UTTERANCE_GAP_MS = 2_000;
 
@@ -54,15 +55,31 @@ final class Speaker {
         }
     }
 
+    /** The track only lives while there is sound, so that the turn is free for the other sounds in between. */
     private void playQueue() {
         AudioTrack track = null;
         try {
-            track = openTrack();
-            track.play();
             while (!Thread.currentThread().isInterrupted()) {
                 byte[] piece = queue.take(IDLE_WAIT_MS);
-                if (piece != null) {
-                    track.write(piece, 0, piece.length);
+                if (piece == null) {
+                    if (track != null) {
+                        closeTrack(track);
+                        track = null;
+                    }
+                    continue;
+                }
+                if (track == null) {
+                    track = openTrackOnOurTurn();
+                }
+                // A dead track (the audio server restarted, say) does not throw: write only returns an error code.
+                // Ignoring it left the speaker silent until the app was restarted. The failed piece is dropped.
+                int result = track.write(piece, 0, piece.length);
+                if (result < 0) {
+                    Log.w(TAG, "write failed with code " + result + ", opening a new track");
+                    closeTrack(track);
+                    track = null;
+                    // The audio server may need a moment to come back.
+                    Thread.sleep(REOPEN_DELAY_MS);
                 }
             }
         } catch (InterruptedException closing) {
@@ -72,9 +89,30 @@ final class Speaker {
             LinkStatusStore.get().addEvent("Speaker failed: " + error.getMessage());
         } finally {
             if (track != null) {
-                track.release();
+                closeTrack(track);
             }
         }
+    }
+
+    private static AudioTrack openTrackOnOurTurn() throws InterruptedException {
+        SpeakerTurn.TURN.acquire();
+        try {
+            return startTrack();
+        } catch (RuntimeException error) {
+            SpeakerTurn.TURN.release();
+            throw error;
+        }
+    }
+
+    private static void closeTrack(AudioTrack track) {
+        track.release();
+        SpeakerTurn.TURN.release();
+    }
+
+    private static AudioTrack startTrack() {
+        AudioTrack track = openTrack();
+        track.play();
+        return track;
     }
 
     private static AudioTrack openTrack() {

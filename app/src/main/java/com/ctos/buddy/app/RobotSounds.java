@@ -119,7 +119,13 @@ final class RobotSounds {
     private void playQueue() {
         try {
             while (true) {
-                playAtItsVolume(waiting.take());
+                Sound next = waiting.take();
+                SpeakerTurn.TURN.acquire();
+                try {
+                    playAtItsVolume(next);
+                } finally {
+                    SpeakerTurn.TURN.release();
+                }
             }
         } catch (InterruptedException closing) {
             Thread.currentThread().interrupt();

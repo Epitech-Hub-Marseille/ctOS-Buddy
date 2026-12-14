@@ -4,9 +4,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.os.RemoteException;
 import android.util.Log;
 import com.bfr.buddy.companion.shared.TaskParameters;
-import com.bfr.buddy.speech.shared.ITTSCallback;
 import com.bfr.buddy.ui.shared.FacialExpression;
-import com.bfr.buddy.ui.shared.LabialExpression;
 import com.bfr.buddy.usb.shared.IUsbCommadRsp;
 import com.bfr.buddy.vision.shared.IVisionRsp;
 import com.bfr.buddysdk.BuddySDK;
@@ -22,6 +20,7 @@ import com.ctos.buddy.link.RobotActions;
 import com.ctos.buddy.link.follow.FloorReading;
 import com.ctos.buddy.link.follow.FollowHardware;
 import com.ctos.buddy.link.follow.Surroundings;
+import com.ctos.buddy.link.sound.SpeechQueue;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,6 +58,12 @@ final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
     private static final String[] DOCKING_RESOURCES = {RESOURCE + "HEAD", RESOURCE + "WHEELS",
             RESOURCE + "SENSOR_MODULE", RESOURCE + "SPEECH", RESOURCE + "VISION", RESOURCE + "FACE", RESOURCE + "LEDS"};
     private static final long CAMERA_RELEASE_TIMEOUT_MS = 3_000;
+    private static final long SPEECH_ANSWER_TIMEOUT_MS = 60_000;
+    private static final long SPEECH_SETTLE_MS = 500;
+    /** One for the app, however often the robot is attached anew: there is only one voice. */
+    private static final SpeechQueue.Voice VOICE = new ReadSpeakerVoice();
+    private static final SpeechQueue SPEECH = new SpeechQueue(VOICE, SpeakerTurn.TURN,
+            SPEECH_ANSWER_TIMEOUT_MS, SPEECH_SETTLE_MS);
 
     private volatile boolean wheelsEnabled = false;
     private volatile boolean headEnabled = false;
@@ -74,24 +79,16 @@ final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
     }
 
     @Override
-    public void speak(String text, final CommandHandler.Completion completion) {
-        BuddySDK.Speech.startSpeaking(text, LabialExpression.SPEAK_NEUTRAL, new ITTSCallback.Stub() {
-            @Override
-            public void onSuccess(String message) {
+    public void speak(String text, CommandHandler.Completion completion) {
+        if (SpeakerTurn.IS_QUEUED) {
+            SPEECH.speak(text, completion);
+            return;
+        }
+        VOICE.start(text, error -> {
+            if (error == null) {
                 completion.succeed();
-            }
-
-            @Override
-            public void onPause() {
-            }
-
-            @Override
-            public void onResume() {
-            }
-
-            @Override
-            public void onError(String error) {
-                completion.fail("Speech failed: " + error);
+            } else {
+                completion.fail(error);
             }
         });
     }
@@ -323,7 +320,7 @@ final class BuddyRobot implements RobotActions, CameraSource, FollowHardware {
 
     @Override
     public void stopSpeaking() {
-        BuddySDK.Speech.stopSpeaking();
+        SPEECH.stop();
     }
 
     @Override

@@ -68,6 +68,8 @@ The `app` module is only included when an Android SDK is found, so `link` builds
 3. On the robot, type the server address in Host and press Done. It fetches the server key and shows its fingerprint. Compare it with the one on the console's Enrollment page, then press Connect.
 4. The robot screen then shows its own fingerprint. In the console, compare it with the pending device and approve. The robot then connects on its own and reconnects after any drop.
 
+After every reboot, turn compressed audio offload off again, or the robot can lose all sound until the next reboot (`docs/decisions/0017-compressed-offload.md`).
+
 To provision the key without trusting the network, write `link.json` from `deploy/link.example.json` (`serverPublicKey` from the server operator) and run `scripts/deploy.sh <robot-ip> link.json`. It takes precedence over the screen.
 
 A server paired on the screen can be dropped while the robot is not online, by holding "Hold to change server".
