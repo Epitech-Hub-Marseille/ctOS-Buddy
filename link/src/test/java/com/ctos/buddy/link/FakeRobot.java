@@ -9,6 +9,8 @@ final class FakeRobot implements RobotActions {
     final List<String> calls = new CopyOnWriteArrayList<>();
     volatile String failNextWith;
     volatile boolean isCharging;
+    /** A move that never ends, as if the robot was still on its way. */
+    volatile boolean isStalling;
     volatile int battery = 77;
     volatile Docking.Listener dockingListener;
 
@@ -27,7 +29,9 @@ final class FakeRobot implements RobotActions {
     @Override
     public void moveBy(double forwardMeters, double turnDegrees, CommandHandler.Completion completion) {
         calls.add("move:" + forwardMeters + "," + turnDegrees);
-        finish(completion);
+        if (!isStalling) {
+            finish(completion);
+        }
     }
 
     @Override

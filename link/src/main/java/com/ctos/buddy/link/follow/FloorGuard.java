@@ -5,7 +5,7 @@ package com.ctos.buddy.link.follow;
  * fixed limit is assumed: what they read where following starts is taken for the floor, and any of
  * them reading something else ends it.
  */
-final class FloorGuard {
+public final class FloorGuard {
     /** Change of a floor sensor that counts as no longer the same floor. */
     static final int MIN_TOLERANCE = 30;
     private static final double RELATIVE_TOLERANCE = 0.25;
@@ -17,7 +17,7 @@ final class FloorGuard {
     }
 
     /** Null when no sensor gives a usable reading, a robot that cannot see the floor must not drive on its own. */
-    static FloorGuard startingOn(FloorReading[] floor) {
+    public static FloorGuard startingOn(FloorReading[] floor) {
         if (floor == null) {
             return null;
         }
@@ -29,7 +29,7 @@ final class FloorGuard {
         return null;
     }
 
-    boolean isStillFloor(FloorReading[] now) {
+    public boolean isStillFloor(FloorReading[] now) {
         if (now == null || now.length != floor.length) {
             return false;
         }

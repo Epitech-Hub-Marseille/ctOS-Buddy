@@ -27,6 +27,9 @@ public final class ActionDefinitions {
     public static final String RETURN_TO_BASE = "return_to_base";
     public static final String SET_AUTOPARK = "set_autopark";
     public static final String HANG_UP = "hang_up";
+    public static final String FOLLOW_ROUTE = "follow_route";
+    public static final String SET_POSE = "set_pose";
+    public static final String SET_DOCK_POSE = "set_dock_pose";
     public static final String IDENTIFY_PEOPLE = "identify_people";
     public static final String RECOGNITION_VIEW = "recognition_view";
     public static final String FOLLOW_PERSON = "follow_person";
@@ -43,6 +46,7 @@ public final class ActionDefinitions {
     public static final double MAX_TURN_DEGREES = 180;
     public static final double MAX_LINEAR_SPEED = 0.5;
     public static final double MAX_ANGULAR_SPEED = 1.0;
+    public static final double MAX_MAP_METERS = 2_000;
 
     /** Head angles from the user guide. "Yaw" is the No axis, "pitch" the Yes axis. */
     public static final double MAX_HEAD_YAW_DEG = 90;
@@ -94,7 +98,27 @@ public final class ActionDefinitions {
         actions.add(action(SET_PROFILE_STYLE, "Profile style", "How the robot shows a recognised person", "order",
                 enumParam("style", "Card, or profiler strips", CARD, PROFILER)));
         actions.add(action(HANG_UP, "Hang up", "Decline or end the phone call", "direct"));
+        addNavigationActions(actions);
         return actions;
+    }
+
+    /** Built from the map of the building, which the server owns (decision 0025 of ctos-api-contract). */
+    private static void addNavigationActions(JsonArray actions) {
+        actions.add(action(FOLLOW_ROUTE, "Follow a route",
+                "Drive the points of a route on the map of the building, only stop works meanwhile. Telemetry tells how it goes", "order",
+                param("routeId", "string", true, "Chosen by the server to follow this run", null, null),
+                param("level", "string", true, "Level of the map the points are on", null, null),
+                param("waypoints", "string", true, "Points in metres of the level, x,y separated by ;", null, null)));
+        actions.add(action(SET_POSE, "Set position", "Say where the robot stands on the map of the building", "order",
+                param("level", "string", true, "Level of the map", null, null),
+                param("x", "number", true, "Metres", -MAX_MAP_METERS, MAX_MAP_METERS),
+                param("y", "number", true, "Metres", -MAX_MAP_METERS, MAX_MAP_METERS),
+                param("headingDeg", "number", true, "Degrees, 0 along x, positive counter-clockwise", -360.0, 360.0)));
+        actions.add(action(SET_DOCK_POSE, "Set station position", "Where the charging station is on the map, the robot is there while it charges", "order",
+                param("level", "string", true, "Level of the map", null, null),
+                param("x", "number", true, "Metres", -MAX_MAP_METERS, MAX_MAP_METERS),
+                param("y", "number", true, "Metres", -MAX_MAP_METERS, MAX_MAP_METERS),
+                param("headingDeg", "number", true, "Degrees the robot faces on the station", -360.0, 360.0)));
     }
 
     private static void addFollowActions(JsonArray actions) {

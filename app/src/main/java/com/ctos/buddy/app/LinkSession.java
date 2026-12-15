@@ -24,6 +24,11 @@ import com.ctos.buddy.link.MotionWatchdog;
 import com.ctos.buddy.link.PeopleAndPhoneCommands;
 import com.ctos.buddy.link.RobotActions;
 import com.ctos.buddy.link.RobotCommandHandler;
+import com.ctos.buddy.link.follow.FollowHardware;
+import com.ctos.buddy.link.nav.FloorHazards;
+import com.ctos.buddy.link.nav.NavigationCommands;
+import com.ctos.buddy.link.nav.PoseEstimator;
+import com.ctos.buddy.link.nav.RouteFollower;
 import com.ctos.buddy.link.people.CentralFaces;
 import com.ctos.buddy.link.people.EnrolmentProgress;
 import com.ctos.buddy.link.people.EnrolmentRequest;
@@ -83,6 +88,8 @@ final class LinkSession {
     private final PhoneFeature phone = new PhoneFeature(speaker, () -> microphone);
     private final CentralFaces central = new CentralFaces(this::sendFacePicture, SystemClock::elapsedRealtime);
     private final PeopleFeature people;
+    private final PoseEstimator pose = new PoseEstimator();
+    private final RouteFollower route = new RouteFollower(pose, RobotHost::current, new FloorHazards(LinkSession::surroundings));
     private MotionWatchdog watchdog;
     private final StatusLight light = new StatusLight();
     private volatile boolean isClosed;
@@ -142,8 +149,21 @@ final class LinkSession {
     }
 
     /** Once the activity paused the SDK is gone, and neither following nor the dead-man timer could stop the wheels. */
+    /** Ends a route and stops the wheels. A route is driven on the robot's own, so it must end with whoever sent it. */
+    private void stopRoute(String reason) {
+        if (!route.isActive()) {
+            return;
+        }
+        route.cancel(reason);
+        RobotActions robot = RobotHost.current();
+        if (robot != null) {
+            robot.stopWheels();
+        }
+    }
+
     private void stopMovingBeforeThePause() {
         people.stopFollowing("The app left the screen");
+        stopRoute("The app left the screen");
         wheelSafety.forceStopOnNextCheck();
         RobotActions robot = RobotHost.current();
         if (robot != null && wheelSafety.shouldStop(System.currentTimeMillis())) {
@@ -262,9 +282,11 @@ final class LinkSession {
         PublicKey serverKey = LinkKeys.decodePublicKey(config.serverPublicKey);
         client = new DeviceLinkClient(
                 Enrollment.deviceSocketUrl(config.serverUrl), deviceId, identity.privateKey, serverKey,
-                new PeopleAndPhoneCommands(
-                        new RobotCommandHandler(wheelSafety, headSafety, zoom, autoPark, RobotHost::current),
-                        autoPark, new Features()),
+                new NavigationCommands(
+                        new PeopleAndPhoneCommands(
+                                new RobotCommandHandler(wheelSafety, headSafety, zoom, autoPark, RobotHost::current),
+                                autoPark, new Features()),
+                        pose, route, autoPark, people::isFollowing, System::currentTimeMillis),
                 new Events());
         camera = new CameraStreamer(context, client, zoom);
         microphone = new MicrophoneStreamer(client);
@@ -286,6 +308,12 @@ final class LinkSession {
         }
     }
 
+    /** What the floor sensors read, or null while the robot is not available. */
+    private static com.ctos.buddy.link.follow.Surroundings surroundings() {
+        RobotActions robot = RobotHost.current();
+        return robot instanceof FollowHardware ? ((FollowHardware) robot).surroundings() : null;
+    }
+
     private void sendTelemetry() {
         RobotActions robot = RobotHost.current();
         int battery = robot != null ? robot.batteryPercent() : -1;
@@ -303,6 +331,11 @@ final class LinkSession {
         metrics.addProperty("cameraZoom", zoom.level());
         metrics.addProperty("sounds", sounds.mode().word);
         autoPark.addReadings(metrics);
+        // Charging only happens on the station, which is where the robot then is on the map.
+        pose.onCharging(robot != null && robot.isCharging());
+        pose.tick(System.currentTimeMillis());
+        pose.addReadings(metrics);
+        route.addReadings(metrics);
         addPhoneReadings(metrics);
         people.addReadings(metrics);
         network.addTo(metrics);
@@ -542,6 +575,7 @@ final class LinkSession {
             if (state == State.CLOSED) {
                 people.cancelQuestion(); // the server could not be told the answer
                 people.onVideoStopped(); // and the watchers are gone with the link
+                stopRoute("The link to the server was lost"); // nobody is left to open doors or help at a lift
             }
             report(() -> {
                 switch (state) {

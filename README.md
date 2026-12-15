@@ -6,7 +6,7 @@ Protocol source of truth: `../ctos-api-contract` (device link, capabilities) and
 
 ## Layout
 
-    link/      Plain Java 8: handshake, secure channel, client, enrollment, command handling, motion safety, people list, following and SIP phone. Tested on any JDK.
+    link/      Plain Java 8: handshake, secure channel, client, enrollment, command handling, motion safety, people list, following, position on the map, routes and SIP phone. Tested on any JDK.
     app/       Android: LinkService, status screen, camera and H.264 encoder, BuddyRobot (the only Buddy SDK user).
     deploy/    BuddyCore application config, Companion domain, link.json example.
     scripts/   deploy.sh (adb), interop.sh (simulated Buddy against the TypeScript server code), render-brand.sh (logos from the web console), phone-test.sh (SIP phone against Asterisk).
@@ -98,7 +98,10 @@ Use https in production: it is assumed when no scheme is typed. Plain `http://` 
 | `follow` | live | Keeps that run going, or ends it |
 | `zoom` | live | Zoom of the video, 1x to 4x |
 | `hang_up` | live | Declines or ends a phone call |
-| `stop` | live | Stops wheels, head, speech, sounds, following, a phone call and a return to base |
+| `follow_route` | order | Drives the points of a route the server planned on the map of the building |
+| `set_pose` | order | Says where the robot stands on the map |
+| `set_dock_pose` | order | Where the charging station is on the map, the robot is there while it charges |
+| `stop` | live | Stops wheels, head, speech, sounds, following, a route, a phone call and a return to base |
 
 The console can also put a picture or an animated GIF in the window of the override screen, and shows the charging state and network readings (`docs/decisions/0007-screen-pictures-and-status.md`).
 
@@ -113,6 +116,10 @@ The robot plays short tones for buttons and modes, and spoken announcements the 
 The console's ctZNOS tab enrols people who press Accept on the robot screen, so that the robot can recognise them (`docs/decisions/0009-recognising-people.md`). A server with the `vision` service recognises for it, much faster, and the robot falls back to itself without it (`docs/decisions/0013-central-recognition.md`). An enrolled person can be followed for up to 3 minutes, while the operator watches or from the Follow button under their name in the recognition view on the robot (`docs/decisions/0011-following.md`). Given a SIP account in the console, the robot registers an extension and answers calls after a warning (`docs/decisions/0010-telephone.md`).
 
 The neck pad and the zoom buttons live in the console (`ctOS`, control page). The other orders get their forms from the capability report. See `docs/decisions/0005-controls.md`, and `docs/sdk-capabilities.md` for what the robot offers beyond this.
+
+## Map and routes
+
+The server owns the digital twin of the building and plans the routes, the robot keeps its position by dead reckoning, takes fixes on its station and from `set_pose`, drives the route in short pieces and reports its position in the telemetry (`pose*`, `route*`). The server opens the autonomous keycard doors on the way and a person helps at lifts. See `docs/decisions/0018-map-navigation.md` and decision 0025 of `ctos-api-contract`. Not tried on a robot yet.
 
 ## Not verified yet
 

@@ -7,6 +7,11 @@ public final class Surroundings {
     /** Somebody touches the top of the head. */
     final boolean isHeadTouched;
 
+    /** The floor sensors, for what drives the robot on its own. Null when they cannot be read. */
+    public FloorReading[] floor() {
+        return floor;
+    }
+
     public Surroundings(FloorReading[] floor, boolean isHeadTouched) {
         this.floor = floor;
         this.isHeadTouched = isHeadTouched;
