@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A tile of the main menu: slate with a thin yellow line along the bottom, lighter while pressed. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item android:drawable="@color/znos_yellow" />
+            <item android:bottom="2dp"><color android:color="@color/band_idle" /></item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item android:drawable="@color/band_idle" />
+            <item android:gravity="bottom" android:height="2dp"><color android:color="@color/znos_yellow" /></item>
+        </layer-list>
+    </item>
+</selector>

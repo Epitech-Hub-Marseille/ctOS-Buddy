@@ -6,6 +6,8 @@ import com.ctos.buddy.link.ControllerInfo;
 import com.ctos.buddy.link.ScreenContent;
 import com.ctos.buddy.link.people.EnrolmentProgress;
 import com.ctos.buddy.link.people.EnrolmentRequest;
+import com.ctos.buddy.link.nav.MapPlan;
+import com.ctos.buddy.link.nav.Pose;
 import com.ctos.buddy.link.phone.PhoneStatus;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -29,6 +31,9 @@ final class LinkStatusStore {
         void onWake();
     }
 
+    private static final double POSE_STEP_METERS = 0.2;
+    private static final double POSE_STEP_DEGREES = 10;
+    private static final double POSE_STEP_CONFIDENCE = 0.05;
     private static final LinkStatusStore INSTANCE = new LinkStatusStore();
 
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -59,6 +64,13 @@ final class LinkStatusStore {
     private boolean canChangeServer;
     private boolean isParking;
     private boolean isCharging;
+    private MapPlan plan;
+    private Pose pose = new Pose("", 0, 0, 0, 0, Pose.UNKNOWN);
+    private AiRequestResult aiRequest;
+    private MaintenanceResult maintenance;
+    private String emergency = "none";
+    private String noticeKind;
+    private long noticeAt;
     private final ScreenContent<Drawable> screenContent = new ScreenContent<>();
 
     static LinkStatusStore get() {
@@ -70,7 +82,61 @@ final class LinkStatusStore {
                 controller, controlSince, cameraActive || facesActive, robotReady, activity.lines(), isPairingAllowed, offerUrl,
                 offerFingerprint, canChangeServer, isParking, isCharging, screenContent.picture(),
                 screenContent.isPictureSelected(), microphoneActive || callMicrophoneActive, phone, enrolment, progress, facePreview,
-                recognition);
+                recognition, plan, pose, aiRequest, maintenance, emergency, noticeKind, noticeAt);
+    }
+
+    void setPlan(MapPlan newPlan) {
+        synchronized (this) {
+            plan = newPlan;
+        }
+        publish();
+    }
+
+    /** Telemetry calls this every few seconds: only a move the map would show is published. */
+    void setPose(Pose newPose) {
+        synchronized (this) {
+            if (!isVisibleChange(pose, newPose)) {
+                return;
+            }
+            pose = newPose;
+        }
+        publish();
+    }
+
+    private static boolean isVisibleChange(Pose before, Pose after) {
+        return !before.level.equals(after.level) || before.isKnown() != after.isKnown()
+                || Math.hypot(before.x - after.x, before.y - after.y) >= POSE_STEP_METERS
+                || Math.abs(Pose.normalise(before.headingDegrees - after.headingDegrees)) >= POSE_STEP_DEGREES
+                || Math.abs(before.confidence - after.confidence) >= POSE_STEP_CONFIDENCE;
+    }
+
+    void setNotice(String kind) {
+        synchronized (this) {
+            noticeKind = kind;
+            noticeAt = System.currentTimeMillis();
+        }
+        publish();
+    }
+
+    void setEmergency(String kind) {
+        synchronized (this) {
+            emergency = kind;
+        }
+        publish();
+    }
+
+    void setMaintenance(MaintenanceResult result) {
+        synchronized (this) {
+            maintenance = result;
+        }
+        publish();
+    }
+
+    void setAiRequest(AiRequestResult result) {
+        synchronized (this) {
+            aiRequest = result;
+        }
+        publish();
     }
 
     void addListener(Listener listener) {
@@ -137,6 +203,9 @@ final class LinkStatusStore {
             progress = null;
             facePreview = null;
             recognition = null;
+            plan = null;
+            aiRequest = null;
+            maintenance = null;
             controller = ControllerInfo.none();
             activity.onController(controller);
             screenContent.onController(controller);

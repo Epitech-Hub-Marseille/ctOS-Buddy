@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A hairline in the red of the emergencies under the header of the screen. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:gravity="bottom" android:height="1dp"><color android:color="@color/emergency_red" /></item>
+</layer-list>

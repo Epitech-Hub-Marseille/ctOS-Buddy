@@ -7,5 +7,6 @@ public class BuddyLinkApplication extends BuddyApplication {
     @Override
     public void onCreate() {
         super.onCreate();
+        AppPreferences.init(this);
     }
 }

@@ -45,6 +45,11 @@ public final class LedRequest {
         return new LedRequest(ALL, COLORS.get(colorName), SOLID, ActionDefinitions.DEFAULT_BLINK_MS);
     }
 
+    /** All lights dark. */
+    public static LedRequest off() {
+        return new LedRequest(ALL, "#000000", SOLID, ActionDefinitions.DEFAULT_BLINK_MS);
+    }
+
     static String[] colorNames() {
         return COLORS.keySet().toArray(new String[0]);
     }

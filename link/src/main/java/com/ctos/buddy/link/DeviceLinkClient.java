@@ -8,6 +8,7 @@ import com.ctos.buddy.link.people.Person;
 import com.ctos.buddy.link.people.Enrolments;
 import com.ctos.buddy.link.people.ProfileCard;
 import com.ctos.buddy.link.people.Sighting;
+import com.ctos.buddy.link.nav.MapPlan;
 import com.ctos.buddy.link.phone.PhoneAccount;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -352,6 +353,21 @@ public final class DeviceLinkClient implements VideoSender.Link {
             case "phone.configure":
                 receivePhoneAccount(frame.payload);
                 break;
+            case "map.plan":
+                listener.onMapPlan(MapPlan.parse(frame.payload));
+                break;
+            case "ai.requested":
+                receiveAiAnswer(frame.payload);
+                break;
+            case "maintenance.checked":
+                receiveMaintenanceAnswer(frame.payload);
+                break;
+            case "emergency.state":
+                listener.onEmergency(frame.payload.has("kind") ? frame.payload.get("kind").getAsString() : "none");
+                break;
+            case "emergency.notice":
+                listener.onEmergencyNotice(frame.payload.has("kind") ? frame.payload.get("kind").getAsString() : "ai-shutdown");
+                break;
             case "people.enrol":
                 receiveEnrolmentRequest(frame.payload);
                 break;
@@ -398,6 +414,40 @@ public final class DeviceLinkClient implements VideoSender.Link {
         JsonObject phone = new JsonObject();
         phone.addProperty("transport", "udp");
         return phone;
+    }
+
+    /** The wake-up button: somebody at the robot wants an AI. Answered with ai.requested. */
+    public boolean requestAi() {
+        return send("ai.request", new JsonObject());
+    }
+
+    /** A person typed a maintenance code. Answered with maintenance.checked, the code is never kept. */
+    public boolean verifyMaintenanceCode(String code) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("code", code);
+        return send("maintenance.verify", payload);
+    }
+
+    private void receiveMaintenanceAnswer(JsonObject payload) {
+        boolean isOk = payload.has("ok") && payload.get("ok").isJsonPrimitive() && payload.get("ok").getAsBoolean();
+        String name = payload.has("name") && payload.get("name").isJsonPrimitive() ? payload.get("name").getAsString() : "";
+        listener.onMaintenanceChecked(isOk, name, intOf(payload, "waitSeconds"));
+    }
+
+    private void receiveAiAnswer(JsonObject payload) {
+        JsonElement status = payload.get("status");
+        if (status == null || !status.isJsonPrimitive()) {
+            return;
+        }
+        listener.onAiRequested(status.getAsString(), intOf(payload, "listeners"), intOf(payload, "waitSeconds"));
+    }
+
+    private static int intOf(JsonObject payload, String name) {
+        try {
+            return payload.has(name) ? payload.get(name).getAsInt() : 0;
+        } catch (RuntimeException unreadable) {
+            return 0;
+        }
     }
 
     private void receivePhoneAccount(JsonObject payload) {
@@ -578,7 +628,8 @@ public final class DeviceLinkClient implements VideoSender.Link {
         boolean active = payload.has("active") && payload.get("active").getAsBoolean();
         String userName = payload.has("userName") ? payload.get("userName").getAsString() : "";
         String role = payload.has("role") ? payload.get("role").getAsString() : "";
-        return new ControllerInfo(active, userName, role);
+        boolean isAgent = payload.has("isAgent") && payload.get("isAgent").getAsBoolean();
+        return new ControllerInfo(active, userName, role, isAgent);
     }
 
     private void runCommand(JsonObject payload) {

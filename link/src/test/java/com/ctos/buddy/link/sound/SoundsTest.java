@@ -43,4 +43,23 @@ class SoundsTest {
         assertFalse(SoundMode.of("off").playsEffects());
         assertNull(SoundMode.of("loud"));
     }
+
+    @Test
+    void designed_sounds_are_the_same_every_time_and_differ_from_each_other() {
+        assertTrue(java.util.Arrays.equals(Effect.SCAN.pcm(RATE), Effect.SCAN.pcm(RATE)));
+        assertFalse(java.util.Arrays.equals(Effect.UNLOCK.pcm(RATE), Effect.LOCK.pcm(RATE)));
+    }
+
+    @Test
+    void the_alarms_last_as_long_as_asked_and_stay_quiet() {
+        for (byte[] alarm : new byte[][] {Designs.shutdownAlarm(RATE, 30), Designs.lockdownBed(RATE, 12)}) {
+            int loudest = 0;
+            for (int index = 0; index < alarm.length; index += 2) {
+                loudest = Math.max(loudest, Math.abs((short) ((alarm[index] & 0xFF) | (alarm[index + 1] << 8))));
+            }
+            assertTrue(loudest > 500 && loudest < 9_000, "peaks at " + loudest);
+        }
+        assertEquals(30 * RATE * 2, Designs.shutdownAlarm(RATE, 30).length);
+        assertTrue(Designs.emergencyNotice(RATE).length <= 3 * RATE * 2);
+    }
 }

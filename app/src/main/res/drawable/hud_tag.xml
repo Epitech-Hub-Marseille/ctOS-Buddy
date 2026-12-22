@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The label under the title: a red outline on a faint red. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#33FF2D3F" />
+    <stroke android:width="1.5dp" android:color="@color/emergency_red" />
+</shape>

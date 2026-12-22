@@ -1,7 +1,9 @@
 package com.ctos.buddy.link.phone;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.ctos.buddy.link.sound.LevelTrace;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
@@ -57,6 +59,22 @@ class TelephoneTest {
     }
 
     @Test
+    void plays_a_ringback_while_dialling_and_opens_the_line_with_a_short_tone_instead_of_the_warning() throws Exception {
+        telephone.dial("6002");
+        waitFor("status dialing");
+        assertEquals(1, count("tone"));
+
+        pbx.accept(pbx.expect("INVITE sip:6002@127.0.0.1"));
+        waitFor("line open");
+        waitFor("status in call");
+
+        assertEquals(2, count("tone"), "the ringback and the tone of the answer, no warning beeps");
+        assertEquals(1, count("silence"));
+        telephone.hangUp();
+        waitFor("line closed");
+    }
+
+    @Test
     void keeps_the_caller_quiet_until_the_warning_tone_ended() {
         telephone.callStarted();
 
@@ -66,6 +84,30 @@ class TelephoneTest {
         now.addAndGet(Sounds.durationMs(Sounds.warningTone()));
         telephone.heard(new byte[PIECE_BYTES]);
         assertEquals(1, count("voice " + 2 * PIECE_BYTES));
+    }
+
+    @Test
+    void brings_up_a_faint_caller_and_a_faint_microphone_and_measures_both() {
+        LevelTrace ours = new LevelTrace();
+        LevelTrace theirs = new LevelTrace();
+        Telephone measured = new Telephone(new RecordingHandset(), now::get, ours, theirs);
+        measured.callStarted();
+        now.addAndGet(Sounds.durationMs(Sounds.warningTone()));
+        byte[] faint = new byte[PIECE_BYTES];
+        for (int index = 0; index < PIECE_BYTES / 2; index++) {
+            faint[2 * index + 1] = (byte) (index % 2 == 0 ? 3 : -3); // about 0.02 of full scale
+        }
+
+        for (int piece = 0; piece < 40; piece++) {
+            measured.heard(faint);
+            measured.sendSound(faint);
+        }
+
+        theirs.tick();
+        ours.tick();
+        double heard = theirs.snapshot()[LevelTrace.POINTS - 1];
+        assertTrue(heard > 0.1 && heard < 0.14, "heard " + heard);
+        assertTrue(ours.snapshot()[LevelTrace.POINTS - 1] > 0.1);
     }
 
     @Test

@@ -37,6 +37,13 @@ public class LinkService extends Service {
     private static final String ACTION_START_RECOGNITION = "com.ctos.buddy.START_RECOGNITION";
     private static final String ACTION_STOP_RECOGNITION = "com.ctos.buddy.STOP_RECOGNITION";
     private static final String ACTION_FOLLOW = "com.ctos.buddy.FOLLOW";
+    private static final String ACTION_DIAL = "com.ctos.buddy.DIAL";
+    private static final String ACTION_REQUEST_AI = "com.ctos.buddy.REQUEST_AI";
+    private static final String ACTION_VERIFY_CODE = "com.ctos.buddy.VERIFY_CODE";
+    private static final String EXTRA_NUMBER = "number";
+    private static final String EXTRA_CODE = "code";
+    private static final String ACTION_SEND_DIGIT = "com.ctos.buddy.SEND_DIGIT";
+    private static final String EXTRA_DIGIT = "digit";
     private static final String EXTRA_ADDRESS = "address";
     private static final String EXTRA_PERSON = "person";
 
@@ -73,6 +80,26 @@ public class LinkService extends Service {
         return new Intent(context, LinkService.class).setAction(ACTION_DISMISS);
     }
 
+    /** The person at the robot dials a number of the PBX on the keypad. */
+    static Intent dial(Context context, String number) {
+        return new Intent(context, LinkService.class).setAction(ACTION_DIAL).putExtra(EXTRA_NUMBER, number);
+    }
+
+    /** A maintenance code typed on the keypad of the preferences. Only passed on, never logged. */
+    static Intent verifyCode(Context context, String code) {
+        return new Intent(context, LinkService.class).setAction(ACTION_VERIFY_CODE).putExtra(EXTRA_CODE, code);
+    }
+
+    /** The person at the robot pressed the wake-up button: they want an AI to come and talk to them. */
+    /** A key pressed during a call, for the menu of an answering machine. */
+    static Intent sendDigit(Context context, char digit) {
+        return new Intent(context, LinkService.class).setAction(ACTION_SEND_DIGIT).putExtra(EXTRA_DIGIT, digit);
+    }
+
+    static Intent requestAi(Context context) {
+        return new Intent(context, LinkService.class).setAction(ACTION_REQUEST_AI);
+    }
+
     static Intent hangUp(Context context) {
         return new Intent(context, LinkService.class).setAction(ACTION_HANG_UP);
     }
@@ -106,6 +133,14 @@ public class LinkService extends Service {
             session.declineEnrolment(intent.getStringExtra(EXTRA_PERSON));
         } else if (ACTION_DISMISS.equals(action)) {
             session.dismissEnrolmentResult();
+        } else if (ACTION_DIAL.equals(action)) {
+            session.dial(intent.getStringExtra(EXTRA_NUMBER));
+        } else if (ACTION_SEND_DIGIT.equals(action)) {
+            session.sendDigit(intent.getCharExtra(EXTRA_DIGIT, ' '));
+        } else if (ACTION_VERIFY_CODE.equals(action)) {
+            session.verifyMaintenanceCode(intent.getStringExtra(EXTRA_CODE));
+        } else if (ACTION_REQUEST_AI.equals(action)) {
+            session.requestAi();
         } else if (ACTION_HANG_UP.equals(action)) {
             session.hangUp();
         } else if (ACTION_START_RECOGNITION.equals(action)) {

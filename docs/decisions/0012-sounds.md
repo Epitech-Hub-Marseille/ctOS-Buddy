@@ -14,6 +14,8 @@ People near the robot should hear when it is taken over: remote control, remote 
 - Nothing is played while a phone call has the speaker. `stop` silences what is playing.
 - Following no longer speaks through the BuddyOS voice, the announcement of the server replaces it.
 
+Update (decision 0020): six more effects for the keypad, calls, the wake-up button and the map. They are tones as well.
+
 ## Alternatives rejected
 - `BuddySDK.Speech` for the announcements: the voice was not wanted.
 - Synthesis on the robot: a second speech engine to install and keep up to date on every robot.

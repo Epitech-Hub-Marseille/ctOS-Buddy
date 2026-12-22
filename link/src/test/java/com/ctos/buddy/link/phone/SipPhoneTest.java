@@ -88,6 +88,96 @@ class SipPhoneTest {
         pbx.expect("SIP/2.0 486");
     }
 
+    @Test
+    void places_a_call_signs_in_when_asked_carries_sound_and_hangs_up() throws Exception {
+        phone.dial("6002");
+        events.expect("DIALING 6002");
+        SipMessage first = pbx.expect("INVITE sip:6002@127.0.0.1");
+        assertTrue(first.body.contains("RTP/AVP 0 8"), first.body);
+        pbx.send(SipSocket.response(first, 401, "Unauthorized", "pbx").add("WWW-Authenticate", "Digest realm=\"pbx\", nonce=\"n2\""));
+        pbx.expect("ACK sip:6002@127.0.0.1");
+
+        SipMessage second = pbx.expect("INVITE sip:6002@127.0.0.1");
+        assertTrue(second.header("Authorization") != null, "no credentials after the challenge");
+        assertEquals("2 INVITE", second.header("CSeq"));
+        pbx.send(SipSocket.response(second, 180, "Ringing", "callee"));
+        SipMessage ok = pbx.accept(second);
+        SipMessage ack = pbx.expect("ACK sip:6002@127.0.0.1");
+        assertEquals("2 ACK", ack.header("CSeq"));
+        assertEquals(java.util.List.of("<sip:proxy-a;lr>", "<sip:proxy-b;lr>"), ack.headers("Route"));
+        events.expect("started");
+        events.expect("IN_CALL 6002");
+
+        phone.sendSound(new byte[2 * RtpStream.SAMPLES_PER_PACKET]);
+        assertEquals(12 + RtpStream.SAMPLES_PER_PACKET, pbx.receiveSoundPacket());
+
+        phone.hangUp();
+        SipMessage bye = pbx.expect("BYE sip:6002@127.0.0.1");
+        assertEquals(ok.header("To"), bye.header("To"));
+        events.expect("ended");
+    }
+
+    @Test
+    void cancels_a_call_that_is_still_ringing() throws Exception {
+        phone.dial("6003");
+        SipMessage invite = pbx.expect("INVITE sip:6003@127.0.0.1");
+        pbx.send(SipSocket.response(invite, 180, "Ringing", "callee"));
+        phone.hangUp();
+        SipMessage cancel = pbx.expect("CANCEL sip:6003@127.0.0.1");
+        assertEquals(invite.header("Via"), cancel.header("Via"));
+        assertEquals("1 CANCEL", cancel.header("CSeq"));
+        pbx.send(SipSocket.response(invite, 487, "Request Terminated", "callee"));
+        pbx.expect("ACK sip:6003@127.0.0.1");
+        events.expect("REGISTERED ");
+    }
+
+    @Test
+    void says_why_a_call_did_not_happen() throws Exception {
+        phone.dial("6004");
+        pbx.send(SipSocket.response(pbx.expect("INVITE sip:6004@127.0.0.1"), 486, "Busy Here", "callee"));
+        pbx.expect("ACK sip:6004@127.0.0.1");
+        events.expect("FAILED Busy");
+    }
+
+    @Test
+    void writes_the_hash_key_so_that_the_address_stays_valid() throws Exception {
+        phone.dial("*21#");
+        pbx.expect("INVITE sip:*21%23@127.0.0.1");
+    }
+
+    @Test
+    void refuses_what_a_keypad_cannot_write_and_a_second_call() throws Exception {
+        phone.dial("6002;rm");
+        events.expect("FAILED Not a number the telephone can dial");
+
+        phone.dial("6005");
+        pbx.expect("INVITE sip:6005@127.0.0.1");
+        phone.dial("6006");
+        events.expect("FAILED Already on a call");
+    }
+
+    @Test
+    void turns_an_incoming_call_away_while_dialling() throws Exception {
+        phone.dial("6007");
+        pbx.expect("INVITE sip:6007@127.0.0.1");
+        pbx.invite("call-7");
+        pbx.expect("SIP/2.0 486");
+    }
+
+    @Test
+    void ends_a_placed_call_when_the_other_side_hangs_up() throws Exception {
+        phone.dial("6008");
+        SipMessage invite = pbx.expect("INVITE sip:6008@127.0.0.1");
+        SipMessage ok = pbx.accept(invite);
+        pbx.expect("ACK");
+        events.expect("started");
+        pbx.send(new SipMessage("BYE sip:6001@127.0.0.1 SIP/2.0")
+                .add("From", ok.header("To")).add("To", invite.header("From"))
+                .add("Call-ID", invite.header("Call-ID")).add("CSeq", "1 BYE"));
+        pbx.expect("SIP/2.0 200");
+        events.expect("ended");
+    }
+
     private static final class Recorder implements SipPhone.Listener {
         private final LinkedBlockingQueue<String> queue = new LinkedBlockingQueue<>();
         final StringBuilder seen = new StringBuilder();

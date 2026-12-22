@@ -10,6 +10,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import com.ctos.buddy.link.LinkConstants;
 import com.ctos.buddy.link.sound.Effect;
+import com.ctos.buddy.link.sound.LoudnessCap;
 import com.ctos.buddy.link.sound.QuietTimes;
 import com.ctos.buddy.link.sound.SoundMode;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -82,7 +83,7 @@ final class RobotSounds {
     }
 
     void play(Effect effect) {
-        if (effect == Effect.CLICK || quiet.allows(effect.name(), SAME_EFFECT_MS, SystemClock.elapsedRealtime())) {
+        if (effect == Effect.CLICK || effect == Effect.KEY || quiet.allows(effect.name(), SAME_EFFECT_MS, SystemClock.elapsedRealtime())) {
             queue(effect, mode().playsEffects());
         }
     }
@@ -158,7 +159,7 @@ final class RobotSounds {
         AudioTrack track = null;
         try {
             track = openTrack(pcm.length);
-            track.write(pcm, 0, pcm.length);
+            track.write(LoudnessCap.apply(AppPreferences.get().applyVolume(pcm)), 0, pcm.length);
             playing = track;
             track.play();
             Thread.sleep(pcm.length * 1_000L / LinkConstants.AUDIO_BYTES_PER_SECOND + TAIL_MS);

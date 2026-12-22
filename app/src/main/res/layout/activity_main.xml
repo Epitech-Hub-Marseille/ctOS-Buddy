@@ -194,20 +194,108 @@
                 android:src="@drawable/ctos_emblem" />
         </FrameLayout>
 
-        <!-- Idle. -->
         <LinearLayout
-            android:id="@+id/panel_idle"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:paddingStart="24dp"
-            android:paddingTop="14dp"
-            android:paddingEnd="32dp">
+            android:orientation="horizontal">
+
+        <!-- Side rail, after the tool dock of the control page. Only while idle: the override screen
+             must stay the only thing to read. MainActivity selects the page. -->
+        <LinearLayout
+            android:id="@+id/rail"
+            android:layout_width="56dp"
+            android:layout_height="match_parent"
+            android:background="@color/rail"
+            android:orientation="vertical"
+            android:paddingTop="4dp">
+
+            <!-- The only tile left of the side: it goes back to the main menu. -->
+            <TextView
+                android:id="@+id/rail_menu"
+                style="@style/RailItem"
+                android:drawableTop="@drawable/ic_rail_menu"
+                android:text="@string/rail_menu" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+        <!-- Idle: one page at a time, chosen on the rail. -->
+        <FrameLayout
+            android:id="@+id/panel_idle"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <!-- Main menu: every page of the robot, as large tiles. -->
+            <LinearLayout
+                android:id="@+id/page_menu"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical">
 
             <LinearLayout
-                android:layout_width="220dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/rail_status"
+                    style="@style/MenuTile"
+                    android:drawableTop="@drawable/ic_rail_status"
+                    android:text="@string/rail_status" />
+                <TextView
+                    android:id="@+id/rail_details"
+                    style="@style/MenuTile"
+                    android:drawableTop="@drawable/ic_rail_details"
+                    android:text="@string/rail_details" />
+                <TextView
+                    android:id="@+id/rail_call"
+                    style="@style/MenuTile"
+                    android:drawableTop="@drawable/ic_rail_call"
+                    android:text="@string/rail_call" />
+                <TextView
+                    android:id="@+id/rail_map"
+                    style="@style/MenuTile"
+                    android:drawableTop="@drawable/ic_rail_map"
+                    android:text="@string/rail_map" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/rail_ai"
+                    style="@style/MenuTile"
+                    android:drawableTop="@drawable/ic_rail_ai"
+                    android:text="@string/rail_ai" />
+                <TextView
+                    android:id="@+id/button_recognise"
+                    style="@style/MenuTile"
+                    android:drawableTop="@drawable/ic_rail_recognition"
+                    android:text="@string/rail_recognition" />
+                <TextView
+                    android:id="@+id/rail_prefs"
+                    style="@style/MenuTile"
+                    android:drawableTop="@drawable/ic_rail_prefs"
+                    android:text="@string/rail_prefs" />
+            </LinearLayout>
+            </LinearLayout>
+
+            <ScrollView
+                android:id="@+id/page_details"
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="vertical">
+                android:fillViewport="true"
+                android:visibility="gone">
+                <LinearLayout
+                                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="24dp"
+                android:paddingTop="14dp"
+                >
 
                 <TextView style="@style/FieldLabel" android:text="@string/label_name" />
                 <TextView android:id="@+id/field_name" style="@style/Field" />
@@ -252,70 +340,451 @@
                     android:text="@string/link_secured"
                     android:textColor="@color/muted"
                     android:textSize="6.5sp" />
-
-                <TextView
-                    android:id="@+id/button_recognise"
-                    style="@style/DialogButton"
-                    android:layout_marginStart="0dp"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/button_recognition" />
             </LinearLayout>
+            </ScrollView>
 
+            <!-- Telephone: dial a number of the PBX. -->
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/page_call"
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:visibility="gone">
 
                 <LinearLayout
-                    android:layout_width="180dp"
+                    android:layout_width="210dp"
                     android:layout_height="wrap_content"
-                    android:background="@color/band_idle"
-                    android:gravity="center_vertical|end"
-                    android:orientation="horizontal"
-                    android:padding="4dp">
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="34dp"
+                        android:background="@color/field"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/text_number"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="start"
+                            android:fontFamily="monospace"
+                            android:hint="@string/number_hint"
+                            android:paddingStart="8dp"
+                            android:singleLine="true"
+                            android:textColor="@color/ink"
+                            android:textColorHint="@color/ink_soft"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/key_erase"
+                            android:layout_width="40dp"
+                            android:layout_height="match_parent"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:foreground="?android:attr/selectableItemBackground"
+                            android:gravity="center"
+                            android:text="@string/key_erase"
+                            android:textColor="@color/ink"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+
+                    <!-- On the line: the keys sent to an answering machine, on a line of their own. -->
+                    <TextView
+                        android:id="@+id/text_digits"
+                        android:layout_width="match_parent"
+                        android:layout_height="20dp"
+                        android:layout_marginTop="2dp"
+                        android:background="@color/rail"
+                        android:ellipsize="start"
+                        android:fontFamily="monospace"
+                        android:gravity="center_vertical"
+                        android:hint="@string/digits_hint"
+                        android:paddingStart="8dp"
+                        android:singleLine="true"
+                        android:textColor="@color/znos_yellow"
+                        android:textColorHint="@color/muted"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <!-- The twelve keys are made by MainActivity. -->
+                    <LinearLayout
+                        android:id="@+id/keypad"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:orientation="vertical" />
 
                     <TextView
-                        android:id="@+id/text_battery_title"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:gravity="end"
-                        android:text="@string/battery_title"
-                        android:textColor="@color/text"
-                        android:textSize="8.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/text_battery"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_marginEnd="4dp"
-                        android:textColor="@color/text"
-                        android:textSize="19sp"
-                        android:textStyle="bold" />
+                        android:id="@+id/button_dial"
+                        style="@style/DialogButton"
+                        android:layout_width="match_parent"
+                        android:layout_marginStart="0dp"
+                        android:layout_marginTop="4dp"
+                        android:background="@color/done" />
                 </LinearLayout>
 
-                <FrameLayout
-                    android:layout_width="200dp"
-                    android:layout_height="200dp"
-                    android:layout_marginTop="18dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="24dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                    <com.ctos.buddy.app.RingView
-                        android:id="@+id/ring_battery"
+                    <TextView style="@style/FieldLabel" android:layout_marginTop="0dp" android:text="@string/label_telephone" />
+                    <TextView android:id="@+id/field_phone_state" style="@style/Field" />
+                    <!-- While on the line: the two voices as traces, like the AI view of the console. -->
+                    <LinearLayout
+                        android:id="@+id/panel_voice"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent" />
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
 
-                    <ImageView
-                        android:layout_width="110dp"
-                        android:layout_height="110dp"
-                        android:layout_gravity="center"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ctos_emblem" />
-                </FrameLayout>
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/voice_title"
+                            android:textColor="@color/text"
+                            android:textSize="10sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/text_voice_source"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/muted"
+                            android:textSize="7sp" />
+
+                        <com.ctos.buddy.app.VoiceTraceView
+                            android:id="@+id/view_voice"
+                            android:layout_width="match_parent"
+                            android:layout_height="64dp"
+                            android:layout_marginTop="4dp" />
+
+                        <!-- Volume of the voice of the other side, on top of the volume of the robot. -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:background="@color/band_idle"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:padding="3dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="4dp"
+                                android:text="@string/call_volume_title"
+                                android:textColor="@color/text"
+                                android:textSize="7.5sp"
+                                android:textStyle="bold" />
+
+                            <SeekBar
+                                android:id="@+id/seek_call_volume"
+                                android:layout_width="0dp"
+                                android:layout_height="26dp"
+                                android:layout_weight="1"
+                                android:max="100"
+                                android:progressTint="@color/znos_yellow"
+                                android:thumbTint="@color/znos_yellow" />
+
+                            <TextView
+                                android:id="@+id/text_call_volume"
+                                android:layout_width="32dp"
+                                android:layout_height="wrap_content"
+                                android:gravity="end"
+                                android:textColor="@color/text"
+                                android:textSize="8.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/voice_you"
+                                android:textColor="@color/trace_ours"
+                                android:textSize="7sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/voice_them"
+                                android:textColor="@color/trace_theirs"
+                                android:textSize="7sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/text_phone_hint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/call_hint"
+                        android:textColor="@color/muted"
+                        android:textSize="7.5sp" />
+                </LinearLayout>
             </LinearLayout>
-        </LinearLayout>
+
+            <!-- Campus map: the plan of the level with the robot on it. -->
+            <LinearLayout
+                android:id="@+id/page_map"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/map_levels"
+                    android:layout_width="match_parent"
+                    android:layout_height="26dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="8dp" />
+
+                <com.ctos.buddy.app.MapView
+                    android:id="@+id/view_map"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/text_map_position"
+                    android:layout_width="match_parent"
+                    android:layout_height="20dp"
+                    android:background="@color/rail"
+                    android:gravity="center_vertical"
+                    android:paddingStart="10dp"
+                    android:textColor="@color/text"
+                    android:textSize="8sp" />
+            </LinearLayout>
+
+            <!-- Wake-up: ask an AI to come and talk. -->
+            <LinearLayout
+                android:id="@+id/page_ai"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/button_ai"
+                    style="@style/DialogButton"
+                    android:layout_width="260dp"
+                    android:layout_marginStart="0dp"
+                    android:background="@color/band_idle"
+                    android:drawableTop="@drawable/ic_rail_ai"
+                    android:drawablePadding="6dp"
+                    android:drawableTint="@color/znos_yellow"
+                    android:padding="16dp"
+                    android:text="@string/button_ai"
+                    android:textColor="@color/text"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="260dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center"
+                    android:text="@string/ai_hint"
+                    android:textColor="@color/muted"
+                    android:textSize="7.5sp" />
+
+                <TextView
+                    android:id="@+id/text_ai_result"
+                    android:layout_width="260dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@color/field"
+                    android:gravity="center"
+                    android:padding="6dp"
+                    android:textColor="@color/ink"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Preferences: MainActivity fills it with the keypad for the maintenance code, then the settings. -->
+            <FrameLayout
+                android:id="@+id/page_prefs"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
+            <ScrollView
+                android:id="@+id/page_status"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fillViewport="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="120dp"
+                            android:layout_height="120dp">
+
+                            <com.ctos.buddy.app.RingView
+                                android:id="@+id/ring_battery"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent" />
+
+                            <TextView
+                                android:id="@+id/text_battery"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="center"
+                                android:textColor="@color/text"
+                                android:textSize="17sp"
+                                android:textStyle="bold" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="18dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/text_battery_title"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/battery_title"
+                                android:textColor="@color/muted"
+                                android:textSize="7sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/fact_robot"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/text"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/fact_name"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/znos_yellow"
+                                android:textSize="9sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/fact_note"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:textColor="@color/muted"
+                                android:textSize="7sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Two columns of facts of the robot, from what the app already knows. -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+                        <TextView style="@style/FactLabel" android:text="@string/fact_location" />
+                        <TextView android:id="@+id/fact_location_value" style="@style/Fact" />
+                        <TextView style="@style/FactLabel" android:text="@string/fact_link" />
+                        <TextView android:id="@+id/fact_link_value" style="@style/Fact" />
+                        <TextView style="@style/FactLabel" android:text="@string/fact_control" />
+                        <TextView android:id="@+id/fact_control_value" style="@style/Fact" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+                        <TextView style="@style/FactLabel" android:text="@string/fact_phone" />
+                        <TextView android:id="@+id/fact_phone_value" style="@style/Fact" />
+                        <TextView style="@style/FactLabel" android:text="@string/fact_sensors" />
+                        <TextView android:id="@+id/fact_sensors_value" style="@style/Fact" />
+                        <TextView style="@style/FactLabel" android:text="@string/fact_sound" />
+                        <TextView android:id="@+id/fact_sound_value" style="@style/Fact" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Volume of everything the robot plays. Kept in the preferences of the app. -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@color/band_idle"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="4dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:text="@string/volume_title"
+                            android:textColor="@color/text"
+                            android:textSize="8sp"
+                            android:textStyle="bold" />
+
+                        <SeekBar
+                            android:id="@+id/seek_volume"
+                            android:layout_width="0dp"
+                            android:layout_height="28dp"
+                            android:layout_weight="1"
+                            android:max="100"
+                            android:progressTint="@color/znos_yellow"
+                            android:thumbTint="@color/znos_yellow" />
+
+                        <TextView
+                            android:id="@+id/text_volume"
+                            android:layout_width="34dp"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:textColor="@color/text"
+                            android:textSize="9sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </ScrollView>
+        </FrameLayout>
 
         <!-- Someone controls the robot. The person next to it must not be able to miss it. -->
         <LinearLayout
@@ -428,6 +897,8 @@
                     android:scaleType="fitCenter"
                     android:visibility="gone" />
             </LinearLayout>
+        </LinearLayout>
+        </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 
@@ -721,6 +1192,34 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- An AI agent holds the robot. Only this pin, blinking, below the recording indicator. -->
+    <LinearLayout
+        android:id="@+id/indicator_agent"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="48dp"
+        android:background="@color/terminal"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="5dp"
+        android:visibility="gone">
+
+        <View
+            android:layout_width="11dp"
+            android:layout_height="11dp"
+            android:background="@drawable/dot_agent" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:text="@string/agent_pin"
+            android:textColor="@color/agent"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <!-- Nothing happened for a while. Last, so it covers everything. StandbyScreen shows it. -->
     <FrameLayout
         android:id="@+id/screen_standby"
@@ -760,4 +1259,233 @@
                 android:textStyle="bold" />
         </LinearLayout>
     </FrameLayout>
+
+    <!-- An emergency of the server, as a HUD of the ctOS security core: near black, thin red lines, corner brackets, a
+         terminal list of what is cut. Nothing on it moves or switches. The AI isolation is a compact band across the top
+         that leaves the rest of the screen usable, the lockdown covers everything. MainActivity sizes the card and fills in the lines. -->
+    <FrameLayout
+        android:id="@+id/screen_emergency"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/card_emergency"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:background="@color/emergency">
+
+            <com.ctos.buddy.app.HudBackdropView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <LinearLayout
+                android:id="@+id/frame_emergency"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingStart="22dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="22dp"
+                android:paddingBottom="10dp">
+
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/icon_emergency_left"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:importantForAccessibility="no"
+                        android:tint="@color/emergency_red" />
+
+                    <TextView
+                        android:id="@+id/text_emergency_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp"
+                        android:fontFamily="monospace"
+                        android:letterSpacing="0.18"
+                        android:singleLine="true"
+                        android:textColor="@color/text"
+                        android:textSize="30sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/icon_emergency_right"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:importantForAccessibility="no"
+                        android:tint="@color/emergency_red" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/hud_tag"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="4dp">
+
+                    <TextView
+                        android:id="@+id/chevrons_left"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="@string/chevrons_left"
+                        android:textColor="@color/emergency_red"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/text_emergency_line"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="10dp"
+                        android:fontFamily="monospace"
+                        android:letterSpacing="0.1"
+                        android:singleLine="true"
+                        android:textColor="@color/text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/chevrons_right"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="@string/chevrons_right"
+                        android:textColor="@color/emergency_red"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/text_emergency_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:textColor="@color/muted"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/text_emergency_detail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:textColor="@color/muted"
+                    android:textSize="8.5sp"
+                    android:textStyle="bold" />
+
+                <!-- Lockdown only: what is cut, as a terminal list, and what lifts it. -->
+                <LinearLayout
+                    android:id="@+id/part_emergency_steps"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/list_emergency_steps"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:fontFamily="monospace"
+                        android:text="@string/alert_bar"
+                        android:textColor="@color/emergency_dim"
+                        android:textSize="8sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top"
+                android:layout_marginStart="26dp"
+                android:layout_marginTop="14dp"
+                android:layout_marginEnd="26dp"
+                android:background="@drawable/hud_header"
+                android:orientation="horizontal"
+                android:paddingBottom="3dp">
+
+                <ImageView
+                    android:layout_width="wrap_content"
+                    android:layout_height="22dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="@string/alert_header"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/hud_logo" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/text_emergency_device"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:singleLine="true"
+                    android:textColor="@color/emergency_dim"
+                    android:textSize="8sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+    </FrameLayout>
+
+    <!-- Somebody opened an emergency procedure: a band above everything, which leaves the rest of the screen usable. -->
+    <LinearLayout
+        android:id="@+id/banner_notice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="13dp"
+        android:background="@color/emergency"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.15"
+            android:text="@string/notice_title"
+            android:textColor="@color/text"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/text_notice_line"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </FrameLayout>

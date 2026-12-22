@@ -4,6 +4,8 @@ import android.graphics.drawable.Drawable;
 import com.ctos.buddy.link.ControllerInfo;
 import com.ctos.buddy.link.people.EnrolmentProgress;
 import com.ctos.buddy.link.people.EnrolmentRequest;
+import com.ctos.buddy.link.nav.MapPlan;
+import com.ctos.buddy.link.nav.Pose;
 import com.ctos.buddy.link.phone.PhoneStatus;
 import java.util.Collections;
 import java.util.List;
@@ -44,6 +46,19 @@ final class LinkStatus {
     /** True while the window of the override screen shows the picture instead of the log. */
     final boolean isPictureSelected;
     final PhoneStatus phone;
+    /** The building for the map screen, null until the server sent it. */
+    final MapPlan plan;
+    /** Where the robot believes it is. Unknown until it has a fix. */
+    final Pose pose;
+    /** What became of the wake-up button, null before it was pressed. */
+    final AiRequestResult aiRequest;
+    /** What became of the maintenance code typed last, null when none was. */
+    final MaintenanceResult maintenance;
+    /** "none", "ai-shutdown" or "lockdown": what the server declared. */
+    final String emergency;
+    /** The procedure somebody is about to enter the code of, with the time the warning came. Null before. */
+    final String noticeKind;
+    final long noticeAt;
     /** The consent question on the screen, null when there is none. */
     final EnrolmentRequest enrolment;
     /** The steps of an accepted enrolment, null when there is nothing to show. */
@@ -59,7 +74,8 @@ final class LinkStatus {
                String offerFingerprint, boolean canChangeServer, boolean isParking, boolean isCharging,
                Drawable picture, boolean isPictureSelected, boolean microphoneActive, PhoneStatus phone,
                EnrolmentRequest enrolment, EnrolmentProgress progress, FacePreview facePreview,
-               RecognitionFrame recognition) {
+               RecognitionFrame recognition, MapPlan plan, Pose pose, AiRequestResult aiRequest,
+               MaintenanceResult maintenance, String emergency, String noticeKind, long noticeAt) {
         this.phase = phase;
         this.detail = detail;
         this.serverUrl = serverUrl;
@@ -86,5 +102,12 @@ final class LinkStatus {
         this.progress = progress;
         this.facePreview = facePreview;
         this.recognition = recognition;
+        this.plan = plan;
+        this.pose = pose;
+        this.aiRequest = aiRequest;
+        this.maintenance = maintenance;
+        this.emergency = emergency;
+        this.noticeKind = noticeKind;
+        this.noticeAt = noticeAt;
     }
 }

@@ -12,6 +12,7 @@ import com.ctos.buddy.link.AutoPark;
 import com.ctos.buddy.link.CameraZoom;
 import com.ctos.buddy.link.CommandHandler;
 import com.ctos.buddy.link.ControllerInfo;
+import com.ctos.buddy.link.LinkConstants;
 import com.ctos.buddy.link.LedRequest;
 import com.ctos.buddy.link.StatusLight;
 import com.ctos.buddy.link.DeviceLinkClient;
@@ -27,6 +28,7 @@ import com.ctos.buddy.link.RobotCommandHandler;
 import com.ctos.buddy.link.follow.FollowHardware;
 import com.ctos.buddy.link.nav.FloorHazards;
 import com.ctos.buddy.link.nav.NavigationCommands;
+import com.ctos.buddy.link.nav.MapPlan;
 import com.ctos.buddy.link.nav.PoseEstimator;
 import com.ctos.buddy.link.nav.RouteFollower;
 import com.ctos.buddy.link.people.CentralFaces;
@@ -84,8 +86,9 @@ final class LinkSession {
     private volatile CameraStreamer camera;
     private volatile MicrophoneStreamer microphone;
     private final Speaker speaker = new Speaker();
+    private final EmergencyAlarm alarm;
     private final RobotSounds sounds;
-    private final PhoneFeature phone = new PhoneFeature(speaker, () -> microphone);
+    private final PhoneFeature phone;
     private final CentralFaces central = new CentralFaces(this::sendFacePicture, SystemClock::elapsedRealtime);
     private final PeopleFeature people;
     private final PoseEstimator pose = new PoseEstimator();
@@ -95,8 +98,28 @@ final class LinkSession {
     private volatile boolean isClosed;
 
     LinkSession(Context context) {
+        alarm = new EmergencyAlarm(context, speaker, new EmergencyAlarm.Lights() {
+            @Override
+            public void set(boolean isRed) {
+                RobotActions robot = RobotHost.current();
+                if (robot != null) {
+                    robot.setLeds(isRed ? LedRequest.steady("red") : LedRequest.off(), new LightAnswer());
+                }
+            }
+
+            @Override
+            public void release() {
+                RobotActions robot = RobotHost.current();
+                if (robot != null) {
+                    robot.setLeds(LedRequest.off(), new LightAnswer());
+                }
+                // The status light is set again by the next telemetry tick.
+                light.forget();
+            }
+        });
         this.context = context;
         sounds = RobotSounds.get(context);
+        phone = new PhoneFeature(context, speaker, () -> microphone);
         network = new NetworkReadings(context);
         // A thread per answer: a docking run reports a handful of times, and BuddyOS must not be kept waiting.
         autoPark = new AutoPark(RobotHost::current, new ParkSettings(context), new ParkingEvents(),
@@ -126,6 +149,31 @@ final class LinkSession {
 
     void hangUp() {
         phone.hangUp();
+    }
+
+    void sendDigit(char digit) {
+        phone.sendDigit(digit);
+    }
+
+    void dial(String number) {
+        phone.dial(number);
+    }
+
+    /** A maintenance code typed on the keypad. The answer arrives in onMaintenanceChecked. */
+    void verifyMaintenanceCode(String code) {
+        DeviceLinkClient link = client;
+        boolean isSent = link != null && link.verifyMaintenanceCode(code);
+        MaintenanceResult.Kind kind = isSent ? MaintenanceResult.Kind.CHECKING : MaintenanceResult.Kind.OFFLINE;
+        status.setMaintenance(new MaintenanceResult(kind, "", 0, System.currentTimeMillis()));
+    }
+
+    /** The wake-up button. The answer of the server arrives in onAiRequested. */
+    void requestAi() {
+        DeviceLinkClient link = client;
+        boolean isSent = link != null && link.requestAi();
+        if (!isSent) {
+            status.setAiRequest(new AiRequestResult(AiRequestResult.Kind.OFFLINE, 0, System.currentTimeMillis()));
+        }
     }
 
     void startRecognitionOnRobot() {
@@ -342,11 +390,16 @@ final class LinkSession {
         int percent = Math.max(0, Math.min(100, battery));
         boolean isCharging = robot != null && robot.isCharging();
         report(() -> status.setBattery(percent, isCharging));
-        showStatusLight(status.current().controller.active);
+        showStatusLight(status.current().controller.isPersonInControl());
+        status.setPose(pose.current());
         client.sendTelemetry(percent, metrics);
     }
 
     private void showStatusLight(boolean isControlled) {
+        // The lights belong to the lockdown alarm while it lasts.
+        if ("lockdown".equals(status.current().emergency)) {
+            return;
+        }
         RobotActions robot = RobotHost.current();
         if (robot == null) {
             light.forget();
@@ -593,12 +646,12 @@ final class LinkSession {
 
         @Override
         public void onController(ControllerInfo controller) {
-            if (controller.active) {
+            if (controller.isPersonInControl()) {
                 sounds.play(Effect.ENGAGE, "controlled", CONTROL_QUIET_MS);
             }
             report(() -> status.setController(controller));
             // At once, so that it cannot overtake a light the new controller orders next.
-            showStatusLight(controller.active);
+            showStatusLight(controller.isPersonInControl());
             people.onController(controller);
             if (!controller.active) {
                 silenceOperator();
@@ -639,6 +692,7 @@ final class LinkSession {
         @Override
         public void onAnnouncement(byte[] pcm) {
             report(status::wake);
+            alarm.announced(pcm.length * 1_000L / LinkConstants.AUDIO_BYTES_PER_SECOND);
             sounds.announce(pcm);
         }
 
@@ -650,6 +704,55 @@ final class LinkSession {
         @Override
         public void onPhoneAccount(PhoneAccount account) {
             report(() -> phone.configure(account));
+        }
+
+        @Override
+        public void onMaintenanceChecked(boolean isOk, String name, int waitSeconds) {
+            MaintenanceResult.Kind kind = isOk ? MaintenanceResult.Kind.OK
+                    : waitSeconds > 0 ? MaintenanceResult.Kind.LOCKED : MaintenanceResult.Kind.WRONG;
+            report(() -> {
+                status.setMaintenance(new MaintenanceResult(kind, name, waitSeconds, System.currentTimeMillis()));
+                if (isOk) {
+                    status.addEvent("Preferences opened by " + name);
+                }
+            });
+        }
+
+        @Override
+        public void onEmergency(String kind) {
+            alarm.follow(kind);
+            if (!"none".equals(kind)) {
+                // Whatever the robot was doing with its wheels and head ends now.
+                wheelSafety.forceStopOnNextCheck();
+                headSafety.forceStopOnNextCheck();
+                status.addEvent("Emergency: " + kind);
+            }
+            report(() -> status.setEmergency(kind));
+        }
+
+        @Override
+        public void onEmergencyNotice(String kind) {
+            alarm.notice(kind);
+            status.addEvent("Somebody is about to enter the code of: " + kind);
+            report(() -> status.setNotice(kind));
+        }
+
+        @Override
+        public void onMapPlan(MapPlan plan) {
+            report(() -> status.setPlan(plan));
+        }
+
+        @Override
+        public void onAiRequested(String answer, int listeners, int waitSeconds) {
+            AiRequestResult.Kind kind = "sent".equals(answer) ? AiRequestResult.Kind.SENT
+                    : "wait".equals(answer) ? AiRequestResult.Kind.WAIT : AiRequestResult.Kind.NO_AI;
+            int number = kind == AiRequestResult.Kind.WAIT ? waitSeconds : listeners;
+            report(() -> {
+                status.setAiRequest(new AiRequestResult(kind, number, System.currentTimeMillis()));
+                if (kind == AiRequestResult.Kind.SENT) {
+                    status.addEvent("An AI was asked to come");
+                }
+            });
         }
 
         @Override

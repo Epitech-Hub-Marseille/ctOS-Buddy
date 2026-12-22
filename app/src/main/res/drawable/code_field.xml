@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The field of the maintenance code: dark, with a yellow line under it. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/rail" />
+    <item android:gravity="bottom" android:height="2dp"><color android:color="@color/znos_yellow" /></item>
+</layer-list>
