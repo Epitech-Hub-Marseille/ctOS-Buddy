@@ -16,7 +16,41 @@ public enum Effect {
     /** A mode ends. */
     DISENGAGE(1480, 50, 990, 50, 660, 90),
     /** The robot wants the attention of somebody near it. */
-    ALERT(1175, 90, 0, 40, 1175, 90, 1760, 160);
+    ALERT(1175, 90, 0, 40, 1175, 90, 1760, 160),
+    /** A key of the dial pad. Lower and softer than CLICK, so that a number sounds like typing. */
+    KEY(1250, 28),
+    /** A call is being placed: three rising notes. */
+    DIAL(784, 60, 988, 60, 1175, 100),
+    /** The other side answered. */
+    CALL_CONNECTED(988, 70, 1319, 70, 1760, 140),
+    /** The call is over, falling notes. */
+    CALL_ENDED(1175, 70, 880, 70, 587, 150),
+    /** The wake-up button: a rising call for an AI, four notes. */
+    AI_CALL(523, 70, 0, 30, 784, 70, 0, 30, 1047, 80, 0, 30, 1568, 150),
+    /** The map opens. */
+    MAP_OPEN(1047, 35, 1568, 55),
+
+    // The designed sounds (decision 0023): noise, thuds and glassy hits instead of plain tones.
+    /** A page of the robot opens. */
+    PAGE_OPEN(Designs::pageOpen),
+    /** The main menu opens. */
+    MENU_OPEN(Designs::menuOpen),
+    /** Something is being searched or read out. */
+    SCAN(Designs::scan),
+    /** Data goes over the line. */
+    DATA_BURST(Designs::dataBurst),
+    /** Access granted. */
+    UNLOCK(Designs::unlock),
+    /** Locked again. */
+    LOCK(Designs::lock),
+    /** Access refused. */
+    REFUSED(Designs::refused),
+    /** A heavy low hit for the moment something important changes. */
+    SUB_DROP(Designs::subDrop),
+    /** Something starts up. */
+    POWER_UP(Designs::powerUp),
+    /** A hard two-step warning. */
+    WARNING(Designs::warning);
 
     private static final int AMPLITUDE = 6_000;
     /** Weight of the third harmonic, which gives the tones their electronic edge. */
@@ -26,12 +60,28 @@ public enum Effect {
 
     /** Pairs of frequency in hertz and length in milliseconds, 0 hertz is a rest. */
     private final int[] tones;
+    /** The designed sound of this effect, null for a plain tone. */
+    private final Design design;
+
+    /** How a designed sound is made, at the sample rate of the speaker. */
+    interface Design {
+        byte[] make(int samplesPerSecond);
+    }
 
     Effect(int... tones) {
         this.tones = tones;
+        this.design = null;
+    }
+
+    Effect(Design design) {
+        this.tones = new int[0];
+        this.design = design;
     }
 
     public byte[] pcm(int samplesPerSecond) {
+        if (design != null) {
+            return design.make(samplesPerSecond);
+        }
         int total = 0;
         for (int tone = 1; tone < tones.length; tone += 2) {
             total += samplesPerSecond * tones[tone] / 1_000;

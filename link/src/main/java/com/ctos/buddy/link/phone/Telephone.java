@@ -1,5 +1,8 @@
 package com.ctos.buddy.link.phone;
 
+import com.ctos.buddy.link.sound.Effect;
+import com.ctos.buddy.link.sound.LevelTrace;
+import com.ctos.buddy.link.sound.VoiceGain;
 import java.util.function.LongSupplier;
 
 /**
@@ -28,8 +31,19 @@ public final class Telephone {
         void onStatus(PhoneStatus status);
     }
 
+    private static final int RINGBACK_SECONDS = 45;
+
+    /** What the caller says and what the robot hears are both faint, so both are brought up (decision 0021). */
+    private static final double VOICE_TARGET = 0.12;
+    private static final double MAX_GAIN_HEARD = 6;
+    private static final double MAX_GAIN_SENT = 10;
+
     private final Handset handset;
     private final LongSupplier clock;
+    private final VoiceGain heardGain = new VoiceGain(VOICE_TARGET, MAX_GAIN_HEARD);
+    private final VoiceGain sentGain = new VoiceGain(VOICE_TARGET, MAX_GAIN_SENT);
+    private final LevelTrace ours;
+    private final LevelTrace theirs;
     private SipPhone phone;
     private PhoneAccount account;
     private PhoneStatus status = PhoneStatus.off();
@@ -37,8 +51,15 @@ public final class Telephone {
     private long toneEndsAt;
 
     public Telephone(Handset handset, LongSupplier clock) {
+        this(handset, clock, new LevelTrace(), new LevelTrace());
+    }
+
+    /** @param ours filled with the loudness of what the robot sends, theirs with what the other side says */
+    public Telephone(Handset handset, LongSupplier clock, LevelTrace ours, LevelTrace theirs) {
         this.handset = handset;
         this.clock = clock;
+        this.ours = ours;
+        this.theirs = theirs;
     }
 
     /** Registers this account in place of the current one. Null switches the telephone off. */
@@ -58,7 +79,27 @@ public final class Telephone {
         }
     }
 
-    /** Declines a ringing call or ends the running one. */
+    /** Places a call to a number of the PBX. The status shows how it goes. */
+    public synchronized void dial(String number) {
+        if (phone != null) {
+            phone.dial(number);
+        }
+    }
+
+    /** A key pressed during a call, to move through the menu of an answering machine. */
+    public synchronized void sendDigit(char digit) {
+        if (phone != null && status.isInCall()) {
+            phone.sendDigit(digit);
+        }
+    }
+
+    /** How far the caller and the microphone are raised, from the preferences of the app. */
+    public synchronized void setMaxGains(double heard, double sent) {
+        heardGain.setMaxGain(heard);
+        sentGain.setMaxGain(sent);
+    }
+
+    /** Declines a ringing call, cancels a call being placed or ends the running one. */
     public synchronized void hangUp() {
         if (phone != null) {
             phone.hangUp();
@@ -67,8 +108,13 @@ public final class Telephone {
 
     /** Sound of the room for the caller, 16 bit PCM at 8 kHz. */
     public synchronized void sendSound(byte[] pcm) {
-        if (phone != null && isLineOpen) {
-            phone.sendSound(pcm);
+        if (!isLineOpen) {
+            return;
+        }
+        byte[] louder = sentGain.apply(pcm);
+        ours.add(LevelTrace.loudness(louder));
+        if (phone != null) {
+            phone.sendSound(louder);
         }
     }
 
@@ -82,23 +128,46 @@ public final class Telephone {
     }
 
     synchronized void callStarted() {
-        byte[] warning = Sounds.warningTone();
-        handset.playTone(warning);
-        toneEndsAt = clock.getAsLong() + Sounds.durationMs(warning);
+        heardGain.reset();
+        sentGain.reset();
+        ours.clear();
+        theirs.clear();
+        if (status.isDialing()) {
+            // Whoever placed the call knows the line is open, so no warning: the ringback ends with the
+            // answer, and a short tone tells that it was taken. Effects are muted during a call, hence here.
+            handset.silence();
+            byte[] connected = Effect.CALL_CONNECTED.pcm(Sounds.SPEAKER_RATE);
+            handset.playTone(connected);
+            toneEndsAt = clock.getAsLong() + Sounds.durationMs(connected);
+        } else {
+            byte[] warning = Sounds.warningTone();
+            handset.playTone(warning);
+            toneEndsAt = clock.getAsLong() + Sounds.durationMs(warning);
+        }
         isLineOpen = true;
         handset.openLine();
     }
 
     synchronized void heard(byte[] telephonePcm) {
         // The caller's voice would cut the warning tone short, so it waits for the tone to end.
+        byte[] louder = heardGain.apply(telephonePcm);
+        if (isLineOpen) {
+            theirs.add(LevelTrace.loudness(louder));
+        }
         if (isLineOpen && clock.getAsLong() >= toneEndsAt) {
-            handset.playVoice(Sounds.toSpeakerRate(telephonePcm));
+            handset.playVoice(Sounds.toSpeakerRate(louder));
         }
     }
 
     synchronized void changed(SipPhone.State state, String detail) {
         if (status.isRinging() && state != SipPhone.State.IN_CALL && state != SipPhone.State.RINGING) {
             handset.silence(); // the caller gave up, the ring tone must not go on
+        }
+        if (status.isDialing() && state != SipPhone.State.DIALING && state != SipPhone.State.IN_CALL) {
+            handset.silence(); // nobody answered
+        }
+        if (state == SipPhone.State.DIALING && !status.isDialing()) {
+            handset.playTone(Sounds.ringTone(RINGBACK_SECONDS));
         }
         update(new PhoneStatus(state, detail));
     }

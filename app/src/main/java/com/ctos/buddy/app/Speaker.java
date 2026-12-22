@@ -7,6 +7,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import com.ctos.buddy.link.LinkConstants;
 import com.ctos.buddy.link.PlaybackQueue;
+import com.ctos.buddy.link.sound.LoudnessCap;
 
 /** Plays the operator's speech and sound clips on the robot speaker, on a thread of its own. */
 final class Speaker {
@@ -73,7 +74,7 @@ final class Speaker {
                 }
                 // A dead track (the audio server restarted, say) does not throw: write only returns an error code.
                 // Ignoring it left the speaker silent until the app was restarted. The failed piece is dropped.
-                int result = track.write(piece, 0, piece.length);
+                int result = track.write(LoudnessCap.apply(AppPreferences.get().applyVolume(piece)), 0, piece.length);
                 if (result < 0) {
                     Log.w(TAG, "write failed with code " + result + ", opening a new track");
                     closeTrack(track);

@@ -89,6 +89,21 @@ final class FakePbx implements AutoCloseable {
                 .add("CSeq", "1 ACK"));
     }
 
+    int mediaPort() {
+        return media.getLocalPort();
+    }
+
+    /** The server's answer to a call the phone placed: 200 with a sound address, a tag and a contact. */
+    SipMessage accept(SipMessage invite) throws IOException {
+        SipMessage ok = SipSocket.response(invite, 200, "OK", "callee")
+                .add("Contact", "<sip:6002@127.0.0.1:" + socket.getLocalPort() + ">")
+                .add("Record-Route", "<sip:proxy-b;lr>")
+                .add("Record-Route", "<sip:proxy-a;lr>");
+        ok.body = "v=0\r\nc=IN IP4 127.0.0.1\r\nm=audio " + media.getLocalPort() + " RTP/AVP 8\r\n";
+        send(ok);
+        return ok;
+    }
+
     /** Size of the next sound packet from the phone. */
     int receiveSoundPacket() throws IOException {
         DatagramPacket packet = new DatagramPacket(new byte[2_048], 2_048);

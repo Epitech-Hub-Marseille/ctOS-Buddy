@@ -44,6 +44,11 @@ final class StandbyScreen {
         pulse.setRepeatCount(ObjectAnimator.INFINITE);
     }
 
+    /** From the preferences. */
+    void setIdleMinutes(int minutes) {
+        standby.setIdleBeforeStandbyMs(minutes * 60_000L);
+    }
+
     void start() {
         wake();
         checkAgainLater();

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A key of a keypad: dark with a thin slate edge, yellow edge while pressed. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item android:drawable="@color/znos_yellow" />
+            <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
+                <color android:color="@color/band_idle" />
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item android:drawable="@color/band_idle" />
+            <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
+                <color android:color="@color/rail" />
+            </item>
+        </layer-list>
+    </item>
+</selector>

@@ -5,7 +5,7 @@
      Pick a state with ?state=<name>, the names are the keys of the object at the end of the script -->
 <style>
   :root { --navy:#0B1730; --band:#C41A3D; --calm:#2A3650; --bar:#D6D8DB; --window:#ECEDEF; --body:#D3D5D9; --stripe:#C3C6CC;
-          --field:#D9DBDE; --ink:#15181D; --soft:#4E5663; --muted:#9AA6BD; --terminal:#050608; --rec:#FF2D2D; --charging:#3DDC84; --tab:#B4B8BF; }
+          --field:#D9DBDE; --ink:#15181D; --soft:#4E5663; --muted:#9AA6BD; --terminal:#050608; --rec:#FF2D2D; --charging:#3DDC84; --tab:#B4B8BF; --yellow:#F2CC2F; }
   * { box-sizing: border-box; margin: 0; }
   body { width:1280px; height:800px; background:#000; color:#fff; font-family: Roboto, "Segoe UI", system-ui, sans-serif;
          position:relative; overflow:hidden; line-height:1.25; }
@@ -25,6 +25,26 @@
   .profile { position:absolute; inset:0; background:var(--navy); display:flex; flex-direction:column; }
   .bar { height:26px; background:var(--bar); color:var(--ink); font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:flex-end; padding-right:136px; }
   .band { height:86px; background:var(--calm); display:flex; align-items:center; justify-content:space-between; padding:0 136px; }
+  .row { flex:1; display:flex; min-height:0; }
+  .rail { width:128px; background:#08101F; padding-top:8px; flex-shrink:0; }
+  .rail div { height:100px; margin-bottom:2px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:var(--muted); font-size:13px; font-weight:700; }
+  .rail div.on { background:var(--calm); color:#fff; box-shadow:inset 6px 0 var(--yellow); }
+  .rail svg { width:48px; height:48px; fill:currentColor; }
+  .dial { display:flex; align-items:center; padding-left:48px; gap:48px; }
+  .dial .display { height:68px; background:var(--field); color:var(--ink); font:700 30px monospace; display:flex; align-items:center; padding-left:16px; position:relative; }
+  .dial .display i { position:absolute; right:16px; font-style:normal; }
+  .keys { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-top:8px; width:420px; }
+  .keys b { height:68px; background:#08101F; display:flex; align-items:center; justify-content:center; font-size:28px; }
+  .dial .go { margin-top:8px; background:#1B7F4B; text-align:center; padding:18px; font-size:24px; font-weight:700; }
+  .mapbar { height:52px; display:flex; align-items:center; padding-left:16px; gap:6px; }
+  .mapbar span { padding:0 16px; height:44px; display:flex; align-items:center; background:transparent; font-size:16px; font-weight:700; color:var(--muted); }
+  .mapbar span.on { background:var(--calm); color:#fff; box-shadow:inset 6px 0 var(--yellow); }
+  .mapfoot { height:40px; background:#08101F; display:flex; align-items:center; padding-left:20px; font-size:16px; }
+  .ai { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; }
+  .ai .big { width:520px; background:var(--calm); padding:32px; text-align:center; font-size:28px; font-weight:700; }
+  .ai .big svg { display:block; margin:0 auto 12px; width:48px; height:48px; fill:var(--yellow); }
+  .ai small { width:520px; text-align:center; color:var(--muted); font-size:15px; }
+  .ai .result { width:520px; background:var(--field); color:var(--ink); padding:12px; text-align:center; font-size:18px; font-weight:700; }
   .panel { flex:1; display:flex; padding:28px 64px 0 48px; min-height:0; }
   .panel.override { padding:28px 48px 32px 48px; }
   .column { width:440px; }
@@ -99,13 +119,50 @@
   </div></div>`;
 
   const header = (battery) => `<div class="bar">BATTERY ${battery}</div><div class="band">${wordmark("ctos_wordmark")}${emblem(58)}</div>`;
-  const idle = (battery, percent, isCharging = false) => `<div class="profile ${isCharging ? "charging" : ""}">${header(isCharging ? battery + " CHARGING" : battery)}<div class="panel">
-    <div class="column">${field("NAME", "Buddy Lobby")}
+  const ICONS = {
+    status: "M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.34C7,21.4 7.6,22 8.33,22h7.34c0.73,0 1.33,-0.6 1.33,-1.33V5.33C17,4.6 16.4,4 15.67,4z",
+    details: "M3,5h2v2H3zM7,5h14v2H7zM3,11h2v2H3zM7,11h14v2H7zM3,17h2v2H3zM7,17h14v2H7z",
+    call: "M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z",
+    map: "M20.5,3l-0.16,0.03L15,5.1 9,3 3.36,4.9c-0.21,0.07 -0.36,0.25 -0.36,0.48V20.5c0,0.28 0.22,0.5 0.5,0.5l0.16,-0.03L9,18.9l6,2.1 5.64,-1.9c0.21,-0.07 0.36,-0.25 0.36,-0.48V3.5c0,-0.28 -0.22,-0.5 -0.5,-0.5zM15,19l-6,-2.11V5l6,2.11V19z",
+    ai: "M12,2l2.4,7.6L22,12l-7.6,2.4L12,22l-2.4,-7.6L2,12l7.6,-2.4z",
+    people: "M9,11.75c-0.69,0 -1.25,0.56 -1.25,1.25s0.56,1.25 1.25,1.25 1.25,-0.56 1.25,-1.25 -0.56,-1.25 -1.25,-1.25zM15,11.75c-0.69,0 -1.25,0.56 -1.25,1.25s0.56,1.25 1.25,1.25 1.25,-0.56 1.25,-1.25 -0.56,-1.25 -1.25,-1.25zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8 0,-0.29 0.02,-0.58 0.05,-0.86 2.36,-1.05 4.23,-2.98 5.21,-5.37C11.07,8.33 14.05,10 17.42,10c0.78,0 1.53,-0.09 2.25,-0.26 0.21,0.71 0.33,1.47 0.33,2.26 0,4.41 -3.59,8 -8,8z",
+  };
+  const rail = (page) => {
+    const item = (name, label) => `<div class="${page === name ? "on" : ""}"><svg viewBox="0 0 24 24"><path d="${ICONS[name]}"/></svg>${label}</div>`;
+    return `<div class="rail">${item("status", "STATUS")}${item("details", "DETAILS")}${item("call", "CALL")}${item("map", "MAP")}${item("ai", "AI")}${item("people", "PEOPLE")}</div>`;
+  };
+  // The sample map: two rooms and a corridor, the robot in the first room.
+  const mapPage = `<div style="flex:1;display:flex;flex-direction:column"><div class="mapbar"><span class="on">G</span><span>L1</span><span>L2</span></div>
+    <svg style="flex:1" viewBox="0 0 700 560" preserveAspectRatio="xMidYMid meet"><g stroke="#9AA6BD" stroke-width="2">
+      <rect x="60" y="60" width="260" height="200" fill="#2A3650"/><rect x="320" y="60" width="300" height="200" fill="#2A3650"/>
+      <rect x="60" y="260" width="560" height="60" fill="#18243D"/><rect x="60" y="320" width="560" height="180" fill="#2A3650"/>
+      <rect x="60" y="60" width="260" height="200" fill="#F2CC2F" fill-opacity=".4"/></g>
+      <g fill="#fff" font-size="18" text-anchor="middle"><text x="190" y="170">Accueil</text><text x="470" y="170">Salle Alpha</text><text x="340" y="415">Open space</text></g>
+      <rect x="90" y="215" width="14" height="14" fill="#F2CC2F"/><circle cx="200" cy="120" r="30" fill="#3DDC84" fill-opacity=".25"/><path d="M222 120 L192 134 L198 120 L192 106Z" fill="#3DDC84"/></svg>
+    <div class="mapfoot">You are in Accueil</div></div>`;
+  // Two zig-zag traces like the AI view: ours in yellow above, theirs in cyan below.
+  const zigzag = (seed, middle, flip, color) => {
+    const points = Array.from({ length: 64 }, (_, index) => {
+      const level = Math.max(0, Math.sin(index / 4 + seed) * Math.sin(index / 11 + seed * 3)) ** 2;
+      return `${index * 7.6 + 8},${middle + level * 24 * (index % 2 ? 1 : -1) * flip}`;
+    });
+    return `<polyline fill="none" stroke="${color}" stroke-width="2" points="${points.join(" ")}"/>`;
+  };
+  const voicePanel = (party) => `<div style="margin-top:24px"><div style="font-size:20px;font-weight:700">ANALYZING VOICE</div><div style="color:var(--muted);font-size:14px">ctOS · ${party}</div>
+    <svg width="500" height="128" style="margin-top:8px;display:block;border-left:4px solid #5FD8FF;border-right:4px solid #F2E65C">${zigzag(1, 32, 1, "#F2E65C")}${zigzag(4, 96, -1, "#5FD8FF")}</svg>
+    <div style="display:flex;justify-content:space-between;width:508px;font-size:14px;font-weight:700;margin-top:6px"><span style="color:#F2E65C">YOU</span><span style="color:#5FD8FF">THEM</span></div></div>`;
+  const callPage = (number, state, running, voice = "") => `<div class="dial"><div style="width:420px"><div class="display">${number || '<span style="color:var(--soft);font-weight:400">Number</span>'}<i>⌫</i></div>
+    <div class="keys">${[..."123456789*0#"].map((key) => `<b>${key}</b>`).join("")}</div><div class="go" style="${running ? "background:var(--band)" : ""}">${running ? "Hang up" : "Call"}</div></div>
+    <div style="flex:1">${field("TELEPHONE", state)}${voice || `<div class="note" style="margin-top:24px;max-width:480px">Dial a number of the company telephone system. The person you call hears this room as soon as they answer.</div>`}</div></div>`;
+  const aiPage = (result) => `<div class="ai"><div class="big"><svg viewBox="0 0 24 24"><path d="${ICONS.ai}"/></svg>CALL AN AI</div>
+    <small>Wakes an AI assistant. It comes to the robot and talks with whoever is here.</small>${result ? `<div class="result">${result}</div>` : ""}</div>`;
+  const idle = (battery, percent, isCharging = false, page = "status", content = "") => `<div class="profile ${isCharging ? "charging" : ""}">${header(isCharging ? battery + " CHARGING" : battery)}<div class="row">${rail(page)}${["map", "call", "ai"].includes(page) ? content : `<div class="panel">
+    ${page === "details" ? `<div class="column" style="width:600px">${field("NAME", "Buddy Lobby")}
       <div class="pair" style="--first:2"><div>${field("DEVICE ID", "dev-4f2a9c01d7e3")}</div><div>${field("MODEL", "Buddy")}</div></div>
       ${field("SERVER", "https://ctos.example.org")}${field("ROBOT", "Ready to take commands")}
-      <div class="note">LINK ENCRYPTED. NOBODY IS CONTROLLING THIS ROBOT.</div><span class="button" style="display:inline-block;margin-top:24px">Recognition view</span></div>
-    <div class="right"><div class="battery"><span>BATTERY\n${isCharging ? "CHARGING" : "LEVEL"}</span><b>${battery}</b></div><div class="ring">${ring(percent, isCharging ? "#3DDC84" : "#fff")}${emblem(220, 'style="position:relative"')}</div></div>
-  </div></div>`;
+      <div class="note">LINK ENCRYPTED. NOBODY IS CONTROLLING THIS ROBOT.</div></div>` :
+    `<div class="right"><div class="battery"><span>BATTERY\n${isCharging ? "CHARGING" : "LEVEL"}</span><b>${battery}</b></div><div class="ring">${ring(percent, isCharging ? "#3DDC84" : "#fff")}${emblem(220, 'style="position:relative"')}</div></div>`}
+  </div>`}</div></div>`;
 
   const log = ["18:40:12 [ !! ] Control taken by Camille Martin (operator)", "18:40:12 [ .. ] Order speak received",
     "18:40:14 [ OK ] Order speak done", "18:40:19 [ -- ] Camera on", "18:40:23 [ !! ] Live control: drive",
@@ -201,6 +258,12 @@
     connecting: connect({ ...registered, phase: "Connecting", detail: "" }),
     connected: idle("-", 0),
     online: idle("77 %", 77),
+    details: idle("77 %", 77, false, "details"),
+    dialpad: idle("77 %", 77, false, "call", callPage("", "Ready")),
+    dialling: idle("77 %", 77, false, "call", callPage("6002", "Calling 6002…", true)),
+    incall: idle("77 %", 77, false, "call", callPage("6002", "On the line with 6002", true, voicePanel("6002"))),
+    map: idle("77 %", 77, false, "map", mapPage),
+    ai: idle("77 %", 77, false, "ai", aiPage("Asked 2 AI. One of them will greet you on the robot.")),
     charging: idle("37 %", 37, true),
     picture: override(log, pictureWindow),
     takeover: override(log.slice(0, 1)),

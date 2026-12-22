@@ -1,18 +1,25 @@
 package com.ctos.buddy.link.sound;
 
 /**
- * Keeps what the app plays under a maximal loudness, because loud sound is suspected of locking up the
- * audio of the Buddy. Quiet sound is left untouched, loud sound is turned down (decision 0015).
+ * Keeps what the app plays under a maximal loudness, because the audio of the Buddy locked up on a loud
+ * announcement. Quiet sound is left untouched, loud sound is turned down (decision 0015).
  */
 public final class LoudnessCap {
     /** 20 ms of 16 kHz sound. */
     static final int WINDOW_SAMPLES = 320;
-    /** Average level one window may reach. ctOS announcements, which play safely, reach about -9 dB. */
-    static final double MAX_AVERAGE_DB = -10;
-    static final double MAX_PEAK_DB = -2;
+    /** One second of 16 kHz sound. */
+    static final int LONG_WINDOW_SAMPLES = 16_000;
+    /*
+     * The announcement that locked the audio up peaked at 0 dBFS, averaged -9.8 and reached -4.2 over
+     * 20 ms. Each limit is 15 % of amplitude (1.4 dB) under that.
+     */
+    static final double MAX_AVERAGE_DB = -11.2;
+    static final double MAX_BURST_DB = -5.6;
+    static final double MAX_PEAK_DB = -1.4;
 
     private static final double FULL_SCALE = 32_768;
     private static final double MAX_AVERAGE = FULL_SCALE * Math.pow(10, MAX_AVERAGE_DB / 20);
+    private static final double MAX_BURST = FULL_SCALE * Math.pow(10, MAX_BURST_DB / 20);
     private static final double MAX_PEAK = FULL_SCALE * Math.pow(10, MAX_PEAK_DB / 20);
 
     private LoudnessCap() {
@@ -21,14 +28,20 @@ public final class LoudnessCap {
     /** Returns a capped copy of 16 bit little endian mono PCM. */
     public static byte[] apply(byte[] pcm) {
         byte[] capped = pcm.clone();
-        int sampleCount = pcm.length / 2;
-        for (int start = 0; start < sampleCount; start += WINDOW_SAMPLES) {
-            capWindow(capped, start, Math.min(sampleCount, start + WINDOW_SAMPLES));
-        }
+        // Short bursts first, then what stays loud for longer.
+        capEach(capped, WINDOW_SAMPLES, MAX_BURST);
+        capEach(capped, LONG_WINDOW_SAMPLES, MAX_AVERAGE);
         return capped;
     }
 
-    private static void capWindow(byte[] pcm, int start, int end) {
+    private static void capEach(byte[] pcm, int windowSamples, double maxAverage) {
+        int sampleCount = pcm.length / 2;
+        for (int start = 0; start < sampleCount; start += windowSamples) {
+            capWindow(pcm, start, Math.min(sampleCount, start + windowSamples), maxAverage);
+        }
+    }
+
+    private static void capWindow(byte[] pcm, int start, int end, double maxAverage) {
         double energy = 0;
         int peak = 0;
         for (int index = start; index < end; index++) {
@@ -40,7 +53,7 @@ public final class LoudnessCap {
             return;
         }
         double average = Math.sqrt(energy / (end - start));
-        double gain = Math.min(1, Math.min(MAX_AVERAGE / average, MAX_PEAK / peak));
+        double gain = Math.min(1, Math.min(maxAverage / average, MAX_PEAK / peak));
         if (gain < 1) {
             for (int index = start; index < end; index++) {
                 write(pcm, index, (int) (read(pcm, index) * gain));

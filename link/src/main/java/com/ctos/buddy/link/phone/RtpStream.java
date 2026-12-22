@@ -27,6 +27,7 @@ final class RtpStream implements AutoCloseable {
     private final int sourceId = new Random().nextInt();
     private volatile InetSocketAddress remote;
     private volatile int payloadType;
+    private volatile int eventPayloadType = Sdp.NO_EVENTS;
     private int sequence = new Random().nextInt(0x8000);
     private int timestamp;
     private volatile long packetsReceived;
@@ -46,6 +47,48 @@ final class RtpStream implements AutoCloseable {
     void connectTo(Sdp offer) {
         remote = new InetSocketAddress(offer.address, offer.port);
         payloadType = offer.payloadType;
+        eventPayloadType = offer.eventPayloadType;
+    }
+
+    /**
+     * Presses a key for the other side: as telephone-event packets when it takes them (RFC 4733), else as
+     * tones in the sound. Takes about 200 ms and holds the sound back meanwhile.
+     */
+    void sendDigit(char key) throws IOException, InterruptedException {
+        if (eventPayloadType == Sdp.NO_EVENTS) {
+            send(Dtmf.tone(key));
+            return;
+        }
+        synchronized (this) {
+            int start = timestamp;
+            int packets = Dtmf.TONE_MS / 20;
+            for (int packet = 1; packet <= packets; packet++) {
+                sendEvent(key, start, packet * SAMPLES_PER_PACKET, packet == 1, false);
+                Thread.sleep(20);
+            }
+            // The end is sent three times: one lost packet must not leave a key held down.
+            for (int repeat = 0; repeat < 3; repeat++) {
+                sendEvent(key, start, packets * SAMPLES_PER_PACKET, false, true);
+            }
+            timestamp = start + (packets + Dtmf.PAUSE_MS / 20) * SAMPLES_PER_PACKET;
+            Thread.sleep(Dtmf.PAUSE_MS);
+        }
+    }
+
+    private void sendEvent(char key, int start, int duration, boolean isFirst, boolean isEnd) throws IOException {
+        byte[] packet = new byte[HEADER_BYTES + 4];
+        packet[0] = (byte) VERSION_2;
+        packet[1] = (byte) (eventPayloadType | (isFirst ? 0x80 : 0));
+        packet[2] = (byte) (sequence >> 8);
+        packet[3] = (byte) sequence;
+        writeInt(packet, 4, start);
+        writeInt(packet, 8, sourceId);
+        packet[HEADER_BYTES] = (byte) Dtmf.indexOf(key);
+        packet[HEADER_BYTES + 1] = (byte) ((isEnd ? 0x80 : 0) | 10); // volume of 10, as -10 dBm0
+        packet[HEADER_BYTES + 2] = (byte) (duration >> 8);
+        packet[HEADER_BYTES + 3] = (byte) duration;
+        sequence++;
+        socket.send(new DatagramPacket(packet, packet.length, remote));
     }
 
     void startReceiving(Receiver receiver) {

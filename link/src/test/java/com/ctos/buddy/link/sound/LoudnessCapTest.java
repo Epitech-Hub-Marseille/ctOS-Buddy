@@ -14,6 +14,18 @@ class LoudnessCapTest {
     }
 
     @Test
+    void lets_a_short_burst_be_louder_than_what_may_be_sustained() {
+        byte[] pcm = new byte[LoudnessCap.LONG_WINDOW_SAMPLES * 2];
+        byte[] burst = square(30_000, LoudnessCap.WINDOW_SAMPLES);
+        System.arraycopy(burst, 0, pcm, 0, burst.length);
+
+        int reached = loudest(LoudnessCap.apply(pcm));
+
+        assertTrue(reached > level(LoudnessCap.MAX_AVERAGE_DB), "reaches only " + reached);
+        assertTrue(reached <= level(LoudnessCap.MAX_BURST_DB), "reaches " + reached);
+    }
+
+    @Test
     void turns_down_a_lone_peak() {
         byte[] pcm = square(100, LoudnessCap.WINDOW_SAMPLES);
         pcm[0] = (byte) 0xFF;

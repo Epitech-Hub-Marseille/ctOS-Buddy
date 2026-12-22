@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import android.content.Context;
 import android.os.SystemClock;
 import com.ctos.buddy.link.Holds;
 import com.ctos.buddy.link.phone.PhoneAccount;
@@ -16,12 +17,15 @@ final class PhoneFeature implements Telephone.Handset {
     private final Speaker speaker;
     private final Supplier<MicrophoneStreamer> videoMicrophone;
     private final LinkStatusStore status = LinkStatusStore.get();
-    private final Telephone telephone = new Telephone(this, SystemClock::elapsedRealtime);
+    private final Telephone telephone = new Telephone(this, SystemClock::elapsedRealtime,
+            CallVoice.get().ours, CallVoice.get().theirs);
+    private final CallVolume volume;
     private CallMicrophone line;
     private PhoneStatus last = PhoneStatus.off();
 
     /** @param videoMicrophone the microphone of the video stream, null before the link exists */
-    PhoneFeature(Speaker speaker, Supplier<MicrophoneStreamer> videoMicrophone) {
+    PhoneFeature(Context context, Speaker speaker, Supplier<MicrophoneStreamer> videoMicrophone) {
+        this.volume = new CallVolume(context);
         this.speaker = speaker;
         this.videoMicrophone = videoMicrophone;
     }
@@ -34,10 +38,20 @@ final class PhoneFeature implements Telephone.Handset {
         telephone.hangUp();
     }
 
+    /** Calls a number of the PBX. Refused while the robot cannot take a call either. */
+    /** A key pressed on the call page while on the line. */
+    void sendDigit(char digit) {
+        telephone.sendDigit(digit);
+    }
+
+    void dial(String number) {
+        telephone.dial(number);
+    }
+
     /** While true the speaker belongs to the call. */
     boolean isBusy() {
         PhoneStatus current = telephone.status();
-        return current.isRinging() || current.isInCall();
+        return current.isRinging() || current.isDialing() || current.isInCall();
     }
 
     PhoneStatus status() {
@@ -58,6 +72,9 @@ final class PhoneFeature implements Telephone.Handset {
 
     @Override
     public void openLine() {
+        AppPreferences.CallGain gain = AppPreferences.get().callGain();
+        telephone.setMaxGains(gain.heard, gain.sent);
+        volume.raise();
         holdVideoMicrophone(true);
         line = new CallMicrophone(telephone::sendSound, this::canAnswer, telephone::hangUp);
         line.start();
@@ -70,6 +87,7 @@ final class PhoneFeature implements Telephone.Handset {
             line = null;
         }
         holdVideoMicrophone(false);
+        volume.restore();
     }
 
     @Override
@@ -79,7 +97,7 @@ final class PhoneFeature implements Telephone.Handset {
 
     @Override
     public void playVoice(byte[] pcm) {
-        speaker.say(pcm);
+        speaker.say(AppPreferences.get().applyCallVolume(pcm));
     }
 
     @Override
@@ -99,6 +117,10 @@ final class PhoneFeature implements Telephone.Handset {
     private void logChange(PhoneStatus current) {
         if (current.isRinging()) {
             status.addEvent("Phone call from " + current.detail);
+        } else if (current.isDialing()) {
+            status.addEvent("Calling " + current.detail);
+        } else if (current.isInCall() && last.isDialing()) {
+            status.addEvent("Call to " + current.detail + " answered, they hear the room");
         } else if (current.isInCall()) {
             status.addEvent("Call answered, the caller hears the room");
         } else if (last.isInCall()) {

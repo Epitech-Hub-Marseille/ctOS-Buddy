@@ -10,6 +10,8 @@ The robot should have an extension on the company PBX and be callable. The opera
 - Calls are only taken while the app is on screen and not returning to its base. A running call ends if that changes.
 - During a call the video microphone gives way to the call microphone (Android 9 records for one user at a time), and speech and sound clips of the operator are ignored.
 
+Update (decision 0020): the robot can now place calls from its screen. The "no outgoing calls" line below was the reason then, not now.
+
 ## Alternatives rejected
 - A SIP library: the Android SIP API is deprecated and absent on some builds, and PJSIP means native binaries to build and ship for a feature that needs a few message types.
 - Answering only when someone at the robot presses a button: the operator wanted to reach an unattended room.

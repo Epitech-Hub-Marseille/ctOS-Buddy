@@ -14,11 +14,17 @@ public final class Standby {
 
     private final LongSupplier clock;
     private long lastActivityAt;
+    private long idleBeforeStandbyMs = IDLE_BEFORE_STANDBY_MS;
 
     /** @param clock milliseconds that never jump, unlike the time of day */
     public Standby(LongSupplier clock) {
         this.clock = clock;
         wake();
+    }
+
+    /** How long nothing may happen before the standby screen shows. Chosen in the preferences of the app. */
+    public void setIdleBeforeStandbyMs(long milliseconds) {
+        idleBeforeStandbyMs = Math.max(IDLE_BEFORE_STANDBY_MS / 2, milliseconds);
     }
 
     /** Somebody or something needs the normal screen: the idle time starts again. */
@@ -35,10 +41,10 @@ public final class Standby {
             wake();
         }
         long idleMs = clock.getAsLong() - lastActivityAt;
-        if (idleMs < IDLE_BEFORE_STANDBY_MS) {
+        if (idleMs < idleBeforeStandbyMs) {
             return Stage.AWAKE;
         }
-        boolean isStandbyOver = idleMs >= IDLE_BEFORE_STANDBY_MS + STANDBY_BEFORE_BLACK_MS;
+        boolean isStandbyOver = idleMs >= idleBeforeStandbyMs + STANDBY_BEFORE_BLACK_MS;
         return isStandbyOver ? Stage.BLACK : Stage.STANDING_BY;
     }
 }

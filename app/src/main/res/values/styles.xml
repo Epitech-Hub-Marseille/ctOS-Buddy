@@ -29,6 +29,90 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <!-- Side rail of the profile screen, like the tool dock of the control page: icon over a small
+         label, the whole tile can be tapped. -->
+    <style name="RailItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">50dp</item>
+        <item name="android:layout_marginBottom">1dp</item>
+        <item name="android:background">@drawable/rail_item</item>
+        <item name="android:clickable">true</item>
+        <item name="android:drawableTint">@color/rail_ink</item>
+        <item name="android:drawablePadding">3dp</item>
+        <item name="android:focusable">true</item>
+        <item name="android:foreground">?android:attr/selectableItemBackground</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingBottom">3dp</item>
+        <item name="android:paddingTop">5dp</item>
+        <item name="android:textColor">@color/rail_ink</item>
+        <item name="android:textSize">6.5sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- A key of the dial pad. -->
+    <!-- A large tile of the main menu. -->
+    <style name="MenuTile">
+        <item name="android:layout_width">92dp</item>
+        <item name="android:layout_height">78dp</item>
+        <item name="android:layout_margin">4dp</item>
+        <item name="android:background">@drawable/menu_tile</item>
+        <item name="android:clickable">true</item>
+        <item name="android:drawablePadding">6dp</item>
+        <item name="android:drawableTint">@color/znos_yellow</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">8sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="FactLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:textColor">@color/muted</item>
+        <item name="android:textSize">6.5sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="Fact">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="DialKey">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">34dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">1dp</item>
+        <item name="android:background">@drawable/call_key</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- Level tabs of the map, in the look of the rail. -->
+    <style name="LevelTab">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">22dp</item>
+        <item name="android:layout_marginEnd">3dp</item>
+        <item name="android:background">@drawable/rail_item</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">34dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:textColor">@color/rail_ink</item>
+        <item name="android:textSize">8sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
     <!-- Tabs of the window on the override screen. The whole height of the bar can be tapped. -->
     <style name="TerminalTab">
         <item name="android:layout_width">wrap_content</item>

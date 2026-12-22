@@ -64,6 +64,40 @@ public interface LinkListener {
     /** The answer to a picture sent for recognition. */
     void onFacesSeen(int ref, boolean isFailed, List<FaceObservation> faces);
 
+    /** The building for the map screen. Sent after every connection. */
+    default void onMapPlan(com.ctos.buddy.link.nav.MapPlan plan) {
+    }
+
+    /**
+     * The answer to the wake-up button.
+     *
+     * @param status sent, none or wait
+     * @param listeners how many AIs it was written to, with sent
+     * @param waitSeconds how long until another request is accepted, with wait
+     */
+    default void onAiRequested(String status, int listeners, int waitSeconds) {
+    }
+
+    /**
+     * The answer to a maintenance code typed on the robot.
+     *
+     * @param name who the code belongs to, with ok
+     * @param waitSeconds with a lock-out: how long until codes are looked at again
+     */
+    default void onMaintenanceChecked(boolean isOk, String name, int waitSeconds) {
+    }
+
+    /**
+     * The emergency of the server (decision 0028): "none", "ai-shutdown" or "lockdown". Sent on connecting
+     * and whenever it changes. The robot shows the message and plays the alarm until "none".
+     */
+    default void onEmergency(String kind) {
+    }
+
+    /** Somebody is about to enter the code of this procedure ("ai-shutdown" or "lockdown"). Nothing has happened yet. */
+    default void onEmergencyNotice(String kind) {
+    }
+
     /** An admin removed this robot from the server, nothing it was entrusted with may stay. */
     void onRevoked();
 }

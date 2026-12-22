@@ -18,6 +18,11 @@
     <color name="ring_track">#22FFFFFF</color>
     <color name="terminal">#050608</color>
     <color name="recording">#FF2D2D</color>
+    <color name="agent">#FF8A1F</color>
+    <color name="rail">#08101F</color>
+    <color name="map_circulation">#18243D</color>
+    <color name="trace_ours">#F2E65C</color>
+    <color name="trace_theirs">#5FD8FF</color>
     <color name="znos_yellow">#F2CC2F</color>
     <color name="label">#CC050608</color>
     <color name="done">#1B7F4B</color>
@@ -29,4 +34,9 @@
     <color name="card_in_view">#3DDC97</color>
     <color name="card_department">#A24BFF</color>
     <color name="tab_idle">#B4B8BF</color>
-</resources>
+    <!-- The screen of an emergency of the server. -->
+    <color name="emergency">#0C0509</color>
+    <color name="emergency_red">#FF2D3F</color>
+    <color name="emergency_dim">#8A3B45</color>
+    <color name="alert_yellow">#FFFF55</color>
+    </resources>

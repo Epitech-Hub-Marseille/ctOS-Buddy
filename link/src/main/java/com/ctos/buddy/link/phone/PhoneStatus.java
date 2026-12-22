@@ -21,6 +21,11 @@ public final class PhoneStatus {
         return state == SipPhone.State.RINGING;
     }
 
+    /** A call placed by the robot, before it is answered. */
+    public boolean isDialing() {
+        return state == SipPhone.State.DIALING;
+    }
+
     public boolean isInCall() {
         return state == SipPhone.State.IN_CALL;
     }
