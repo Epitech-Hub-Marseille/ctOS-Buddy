@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import com.ctos.buddy.R;
 import android.graphics.Bitmap;
 import android.graphics.RectF;
 import android.os.Environment;
@@ -291,7 +292,7 @@ final class BuddyFaces implements FaceDatabase {
         File backup = new File(Environment.getExternalStorageDirectory(), DATABASE_BACKUP);
         if (backup.exists() && !backup.delete()) {
             Log.w(TAG, "the backup of the face database could not be deleted, is storage access granted?");
-            LinkStatusStore.get().addEvent("A copy of the face database could not be deleted");
+            LinkStatusStore.get().addEvent(Words.of(R.string.event_facedb_copy));
         }
     }
 

@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import com.ctos.buddy.R;
 import android.content.Context;
 import android.os.SystemClock;
 import com.ctos.buddy.link.Holds;
@@ -116,17 +117,17 @@ final class PhoneFeature implements Telephone.Handset {
 
     private void logChange(PhoneStatus current) {
         if (current.isRinging()) {
-            status.addEvent("Phone call from " + current.detail);
+            status.addEvent(Words.of(R.string.event_call_from, current.detail));
         } else if (current.isDialing()) {
-            status.addEvent("Calling " + current.detail);
+            status.addEvent(Words.of(R.string.event_calling, current.detail));
         } else if (current.isInCall() && last.isDialing()) {
-            status.addEvent("Call to " + current.detail + " answered, they hear the room");
+            status.addEvent(Words.of(R.string.event_call_answered_to, current.detail));
         } else if (current.isInCall()) {
-            status.addEvent("Call answered, the caller hears the room");
+            status.addEvent(Words.of(R.string.event_call_answered));
         } else if (last.isInCall()) {
-            status.addEvent("Call ended");
+            status.addEvent(Words.of(R.string.event_call_ended));
         } else if (current.state == SipPhone.State.FAILED) {
-            status.addEvent("Phone: " + current.detail);
+            status.addEvent(Words.of(R.string.event_phone, current.detail));
         }
     }
 

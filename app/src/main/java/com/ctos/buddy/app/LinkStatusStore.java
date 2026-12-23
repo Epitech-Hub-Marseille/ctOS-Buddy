@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import com.ctos.buddy.R;
 import android.graphics.drawable.Drawable;
 import com.ctos.buddy.link.ControlActivityLog;
 import com.ctos.buddy.link.ControllerInfo;
@@ -329,7 +330,7 @@ final class LinkStatusStore {
 
     void showPicture(Drawable picture) {
         if (screenContent.showPicture(picture)) {
-            addEvent("Picture received");
+            addEvent(Words.of(R.string.event_picture_received));
         }
     }
 

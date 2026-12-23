@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import com.ctos.buddy.R;
 import android.content.Context;
 import android.util.Log;
 import com.ctos.buddy.link.CommandHandler;
@@ -292,7 +293,7 @@ final class PeopleFeature {
             current = isWanted;
             Log.i(TAG, "recognition view on");
             sounds.play(Effect.ENGAGE);
-            status.addEvent("Recognition view on");
+            status.addEvent(Words.of(R.string.event_recognition_on));
             worker.execute(() -> runRecognition(operator, isWanted));
         }
 
@@ -302,7 +303,7 @@ final class PeopleFeature {
             following.follow.stop("The recognition view ended: " + reason);
             sounds.play(Effect.DISENGAGE);
             Log.i(TAG, "recognition view off: " + reason);
-            status.addEvent("Recognition view off: " + reason);
+            status.addEvent(Words.of(R.string.event_recognition_off, reason));
         }
     }
 

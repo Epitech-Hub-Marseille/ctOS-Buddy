@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import com.ctos.buddy.R;
 import android.content.Context;
 import android.hardware.camera2.CameraAccessException;
 import android.os.SystemClock;
@@ -54,7 +55,7 @@ final class CameraStreamer {
         isWatched = true;
         runWhileNeeded(framesPerSecond);
         LinkStatusStore.get().setCameraActive(true);
-        LinkStatusStore.get().addEvent("Camera on");
+        LinkStatusStore.get().addEvent(Words.of(R.string.event_camera_on));
     }
 
     synchronized void stop() {
@@ -64,7 +65,7 @@ final class CameraStreamer {
         isWatched = false;
         runWhileNeeded(LinkConstants.VIDEO_MAX_FPS);
         LinkStatusStore.get().setCameraActive(false);
-        LinkStatusStore.get().addEvent("Camera off");
+        LinkStatusStore.get().addEvent(Words.of(R.string.event_camera_off));
     }
 
     /** Keeps the camera running for the recognition view, with or without somebody watching. */

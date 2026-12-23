@@ -599,7 +599,7 @@ final class LinkSession {
             speaker.stop();
             report(() -> {
                 status.setParking(true);
-                status.addEvent("Returning to base, camera paused");
+                status.addEvent(Words.of(R.string.event_returning));
             });
             timers.execute(LinkSession.this::sendTelemetry); // the console locks its controls on this
         }
@@ -668,7 +668,7 @@ final class LinkSession {
             }
             Drawable picture = decodePicture(jpeg);
             if (picture == null) {
-                report(() -> status.addEvent("The picture could not be read"));
+                report(() -> status.addEvent(Words.of(R.string.event_picture_unreadable)));
             } else {
                 report(() -> status.showPicture(picture));
             }
@@ -677,7 +677,7 @@ final class LinkSession {
         @Override
         public void onSpeech(byte[] pcm) {
             if (isSpeakerFree() && speaker.say(pcm)) {
-                report(() -> status.addEvent("The operator is speaking"));
+                report(() -> status.addEvent(Words.of(R.string.event_operator_speaking)));
             }
         }
 
@@ -685,7 +685,7 @@ final class LinkSession {
         public void onSoundClip(byte[] pcm) {
             if (isSpeakerFree()) {
                 speaker.play(pcm);
-                report(() -> status.addEvent("Playing a sound"));
+                report(() -> status.addEvent(Words.of(R.string.event_playing_sound)));
             }
         }
 
@@ -713,7 +713,7 @@ final class LinkSession {
             report(() -> {
                 status.setMaintenance(new MaintenanceResult(kind, name, waitSeconds, System.currentTimeMillis()));
                 if (isOk) {
-                    status.addEvent("Preferences opened by " + name);
+                    status.addEvent(Words.of(R.string.event_prefs_opened, name));
                 }
             });
         }
@@ -725,7 +725,7 @@ final class LinkSession {
                 // Whatever the robot was doing with its wheels and head ends now.
                 wheelSafety.forceStopOnNextCheck();
                 headSafety.forceStopOnNextCheck();
-                status.addEvent("Emergency: " + kind);
+                status.addEvent(Words.of(R.string.event_emergency, kind));
             }
             report(() -> status.setEmergency(kind));
         }
@@ -733,7 +733,7 @@ final class LinkSession {
         @Override
         public void onEmergencyNotice(String kind) {
             alarm.notice(kind);
-            status.addEvent("Somebody is about to enter the code of: " + kind);
+            status.addEvent(Words.of(R.string.event_code_about, kind));
             report(() -> status.setNotice(kind));
         }
 
@@ -750,7 +750,7 @@ final class LinkSession {
             report(() -> {
                 status.setAiRequest(new AiRequestResult(kind, number, System.currentTimeMillis()));
                 if (kind == AiRequestResult.Kind.SENT) {
-                    status.addEvent("An AI was asked to come");
+                    status.addEvent(Words.of(R.string.event_ai_asked));
                 }
             });
         }
