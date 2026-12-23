@@ -8,5 +8,6 @@ public class BuddyLinkApplication extends BuddyApplication {
     public void onCreate() {
         super.onCreate();
         AppPreferences.init(this);
+        Words.init(this);
     }
 }

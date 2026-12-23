@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import com.ctos.buddy.R;
 import android.graphics.Bitmap;
 import android.os.SystemClock;
 import android.util.Log;
@@ -129,7 +130,7 @@ final class PictureStream {
             video.send(frame);
         } catch (IOException | RuntimeException error) {
             Log.w(TAG, "the console pictures of the recognition view stopped", error);
-            status.addEvent("Recognition video failed: " + error.getMessage());
+            status.addEvent(Words.of(R.string.event_video_failed, error.getMessage()));
             hasVideoFailed = true;
             closeVideo();
         }

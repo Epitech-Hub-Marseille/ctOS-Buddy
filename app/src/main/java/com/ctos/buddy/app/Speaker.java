@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import com.ctos.buddy.R;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
@@ -87,7 +88,7 @@ final class Speaker {
             Thread.currentThread().interrupt();
         } catch (RuntimeException error) {
             Log.w(TAG, "playback failed", error);
-            LinkStatusStore.get().addEvent("Speaker failed: " + error.getMessage());
+            LinkStatusStore.get().addEvent(Words.of(R.string.event_speaker_failed, error.getMessage()));
         } finally {
             if (track != null) {
                 closeTrack(track);

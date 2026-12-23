@@ -180,4 +180,29 @@
     <string name="lockdown_step_2">[ -- ] USER SESSIONS SUSPENDED</string>
     <string name="lockdown_step_3">[ -- ] ROBOT CONTROL SUSPENDED</string>
     <string name="lockdown_step_4">[ !! ] CONTACT ADMINISTRATION</string>
+
+    <string name="event_picture_received">Picture received</string>
+    <string name="event_camera_on">Camera on</string>
+    <string name="event_camera_off">Camera off</string>
+    <string name="event_following">Following %1$s</string>
+    <string name="event_stopped_following">Stopped following: %1$s</string>
+    <string name="event_call_from">Phone call from %1$s</string>
+    <string name="event_calling">Calling %1$s</string>
+    <string name="event_call_answered_to">Call to %1$s answered, they hear the room</string>
+    <string name="event_call_answered">Call answered, the caller hears the room</string>
+    <string name="event_call_ended">Call ended</string>
+    <string name="event_phone">Phone: %1$s</string>
+    <string name="event_returning">Returning to base, camera paused</string>
+    <string name="event_picture_unreadable">The picture could not be read</string>
+    <string name="event_operator_speaking">The operator is speaking</string>
+    <string name="event_playing_sound">Playing a sound</string>
+    <string name="event_prefs_opened">Preferences opened by %1$s</string>
+    <string name="event_emergency">Emergency: %1$s</string>
+    <string name="event_code_about">Somebody is about to enter the code of: %1$s</string>
+    <string name="event_ai_asked">An AI was asked to come</string>
+    <string name="event_recognition_on">Recognition view on</string>
+    <string name="event_recognition_off">Recognition view off: %1$s</string>
+    <string name="event_facedb_copy">A copy of the face database could not be deleted</string>
+    <string name="event_speaker_failed">Speaker failed: %1$s</string>
+    <string name="event_video_failed">Recognition video failed: %1$s</string>
 </resources>

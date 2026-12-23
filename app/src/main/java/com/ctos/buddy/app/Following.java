@@ -1,5 +1,6 @@
 package com.ctos.buddy.app;
 
+import com.ctos.buddy.R;
 import android.util.Log;
 import com.ctos.buddy.link.DriveSafety;
 import com.ctos.buddy.link.follow.Follow;
@@ -53,7 +54,7 @@ final class Following {
         public void onStarted(String name) {
             Log.i(TAG, "following started");
             sounds.play(Effect.ENGAGE);
-            status.addEvent("Following " + name);
+            status.addEvent(Words.of(R.string.event_following, name));
         }
 
         @Override
@@ -61,7 +62,7 @@ final class Following {
             // Also in the system log: the activity log on screen only exists while someone is in control.
             Log.i(TAG, "following ended: " + reason);
             sounds.play(Effect.DISENGAGE);
-            status.addEvent("Stopped following: " + reason);
+            status.addEvent(Words.of(R.string.event_stopped_following, reason));
             Runnable work = afterwards;
             afterwards = () -> {
             };
